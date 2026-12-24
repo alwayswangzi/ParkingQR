@@ -1,776 +1,388 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>停车二维码生成器</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <style>
-        *,
-        *::before,
-        *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        :root {
-            --ink: #111;
-            --paper: #f5f0e8;
-            --accent: #e05c2a;
-            --accent2: #2a6ee0;
-            --rule: #ccc5b5;
-            --card: #fdfaf4;
-        }
-
-        body {
-            background: var(--paper);
-            font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 48px 24px 80px;
-            position: relative;
-            overflow-x: hidden;
-        }
-
-        /* Ruled paper texture */
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image: repeating-linear-gradient(transparent,
-                    transparent 27px,
-                    var(--rule) 27px,
-                    var(--rule) 28px);
-            opacity: 0.4;
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        /* Red margin line */
-        body::after {
-            content: '';
-            position: fixed;
-            left: 72px;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background: rgba(224, 92, 42, 0.3);
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        .page {
-            position: relative;
-            z-index: 1;
-            width: 100%;
-            max-width: 560px;
-        }
-
-        header {
-            margin-bottom: 48px;
-            padding-left: 28px;
-            border-left: 6px solid var(--accent);
-        }
-
-        .eyebrow {
-            font-size: 11px;
-            font-weight: 500;
-            letter-spacing: 0.2em;
-            text-transform: uppercase;
-            color: var(--accent);
-            margin-bottom: 8px;
-        }
-
-        h1 {
-            font-size: clamp(28px, 6vw, 42px);
-            font-weight: 900;
-            color: var(--ink);
-            line-height: 1.1;
-            letter-spacing: -0.03em;
-        }
-
-        h1 span {
-            color: var(--accent);
-        }
-
-        .subtitle {
-            margin-top: 10px;
-            font-size: 14px;
-            color: #777;
-            font-weight: 300;
-        }
-
-        .card {
-            background: var(--card);
-            border: 1.5px solid var(--rule);
-            border-radius: 4px;
-            padding: 32px;
-            box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.06);
-        }
-
-        .field-label {
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.15em;
-            text-transform: uppercase;
-            color: #888;
-            margin-bottom: 10px;
-            display: block;
-        }
-
-        .input-row {
-            display: flex;
-            gap: 0;
-            border: 2px solid var(--ink);
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
-        .input-prefix {
-            background: var(--ink);
-            color: #f5f0e8;
-            padding: 14px 16px;
-            font-size: 16px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            user-select: none;
-            letter-spacing: 0.05em;
-        }
-
-        input[type="tel"] {
-            flex: 1;
-            border: none;
-            outline: none;
-            font-size: 20px;
-            font-family: "SF Mono", "Courier New", monospace;
-            font-weight: 500;
-            color: var(--ink);
-            background: transparent;
-            padding: 14px 16px;
-            letter-spacing: 0.1em;
-        }
-
-        input[type="tel"]::placeholder {
-            color: #ccc;
-            font-weight: 300;
-            letter-spacing: 0;
-        }
-
-        .note-input {
-            margin-top: 20px;
-        }
-
-        input[type="text"] {
-            width: 100%;
-            border: 2px solid var(--rule);
-            border-radius: 3px;
-            outline: none;
-            font-size: 15px;
-            font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            font-weight: 400;
-            color: var(--ink);
-            background: transparent;
-            padding: 12px 16px;
-            transition: border-color 0.2s;
-        }
-
-        input[type="url"] {
-            width: 100%;
-            border: 2px solid var(--ink);
-            border-radius: 3px;
-            outline: none;
-            font-size: 13px;
-            font-family: monospace;
-            color: var(--ink);
-            background: transparent;
-            padding: 12px 14px;
-            transition: border-color 0.2s;
-            letter-spacing: 0.01em;
-        }
-
-        input[type="url"]:focus {
-            border-color: var(--accent);
-        }
-
-        input[type="url"]::placeholder {
-            color: #bbb;
-            font-family: monospace;
-        }
-
-        .field-hint {
-            font-size: 11px;
-            color: #aaa;
-            margin-top: 6px;
-            font-weight: 300;
-            line-height: 1.5;
-        }
-
-        input[type="text"]:focus {
-            border-color: var(--ink);
-        }
-
-        .btn {
-            display: block;
-            width: 100%;
-            margin-top: 28px;
-            padding: 16px;
-            background: var(--ink);
-            color: var(--paper);
-            font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            font-size: 15px;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            border: none;
-            border-radius: 3px;
-            cursor: pointer;
-            transition: background 0.15s, transform 0.1s;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .btn::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: var(--accent);
-            transform: translateX(-100%);
-            transition: transform 0.25s ease;
-        }
-
-        .btn:hover::after {
-            transform: translateX(0);
-        }
-
-        .btn:active {
-            transform: scale(0.99);
-        }
-
-        .btn span {
-            position: relative;
-            z-index: 1;
-        }
-
-        /* Result */
-        .result {
-            margin-top: 32px;
-            display: none;
-            animation: fadeUp 0.4s ease both;
-        }
-
-        .result.visible {
-            display: block;
-        }
-
-        @keyframes fadeUp {
-            from {
-                opacity: 0;
-                transform: translateY(16px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .result-inner {
-            background: var(--card);
-            border: 1.5px solid var(--rule);
-            border-radius: 4px;
-            box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.06);
-            overflow: hidden;
-        }
-
-        .result-header {
-            background: var(--ink);
-            color: var(--paper);
-            padding: 14px 24px;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.15em;
-            text-transform: uppercase;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .result-header::before {
-            content: '';
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #4caf50;
-            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.3);
-            animation: pulse 2s infinite;
-        }
-
-        @keyframes pulse {
-
-            0%,
-            100% {
-                box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.3);
-            }
-
-            50% {
-                box-shadow: 0 0 0 6px rgba(76, 175, 80, 0.1);
-            }
-        }
-
-        .result-body {
-            padding: 32px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 24px;
-        }
-
-        .qr-frame {
-            position: relative;
-            padding: 16px;
-            background: #fff;
-            border: 2px solid var(--ink);
-            border-radius: 4px;
-        }
-
-        /* Corner brackets */
-        .qr-frame::before,
-        .qr-frame::after,
-        .qr-frame .corner-br,
-        .qr-frame .corner-bl {
-            content: '';
-            position: absolute;
-            width: 20px;
-            height: 20px;
-            border-color: var(--accent);
-            border-style: solid;
-        }
-
-        .qr-frame::before {
-            top: -4px;
-            left: -4px;
-            border-width: 3px 0 0 3px;
-        }
-
-        .qr-frame::after {
-            top: -4px;
-            right: -4px;
-            border-width: 3px 3px 0 0;
-        }
-
-        .qr-frame .corner-br {
-            bottom: -4px;
-            right: -4px;
-            border-width: 0 3px 3px 0;
-        }
-
-        .qr-frame .corner-bl {
-            bottom: -4px;
-            left: -4px;
-            border-width: 0 0 3px 3px;
-        }
-
-        #qrcode {
-            display: flex;
-            justify-content: center;
-        }
-
-        #qrcode canvas {
-            display: block;
-            width: 180px !important;
-            height: 180px !important;
-        }
-
-        /* ── Sticker preview ── */
-        .sticker-preview {
-            width: 100%;
-            background: #fff;
-            border: 2px solid var(--ink);
-            border-radius: 6px;
-            overflow: hidden;
-            box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.08);
-        }
-
-        .sticker-top {
-            background: var(--ink);
-            color: var(--paper);
-            text-align: center;
-            padding: 10px 16px 8px;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.18em;
-            text-transform: uppercase;
-        }
-
-        .sticker-body {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px 24px 16px;
-            gap: 14px;
-        }
-
-        .sticker-headline {
-            font-size: clamp(22px, 6vw, 30px);
-            font-weight: 900;
-            color: var(--ink);
-            letter-spacing: 0.06em;
-            text-align: center;
-            line-height: 1.15;
-        }
-
-        .sticker-headline em {
-            font-style: normal;
-            color: var(--accent);
-        }
-
-        .sticker-qr-wrap {
-            padding: 10px;
-            background: #fff;
-            border: 1.5px solid #e0e0e0;
-            border-radius: 4px;
-        }
-
-        .sticker-note {
-            font-size: 13px;
-            color: #888;
-            text-align: center;
-            font-weight: 400;
-            padding: 6px 12px;
-            border-top: 1px dashed #ddd;
-            width: 100%;
-        }
-
-        .qr-url {
-            font-size: 11px;
-            color: #bbb;
-            margin-top: 4px;
-            word-break: break-all;
-            font-family: monospace;
-            text-align: center;
-            padding: 0 8px;
-        }
-
-        .btn-download {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 11px 24px;
-            background: transparent;
-            border: 2px solid var(--ink);
-            border-radius: 3px;
-            font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            font-size: 13px;
-            font-weight: 700;
-            color: var(--ink);
-            cursor: pointer;
-            letter-spacing: 0.08em;
-            transition: all 0.15s;
-            text-decoration: none;
-        }
-
-        .btn-download:hover {
-            background: var(--ink);
-            color: var(--paper);
-        }
-
-        .divider {
-            width: 100%;
-            border: none;
-            border-top: 1px solid var(--rule);
-            margin: 8px 0;
-        }
-
-        .how-to {
-            margin-top: 40px;
-        }
-
-        .how-to-title {
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.15em;
-            text-transform: uppercase;
-            color: #999;
-            margin-bottom: 16px;
-        }
-
-        .steps {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .step {
-            display: flex;
-            align-items: flex-start;
-            gap: 14px;
-            font-size: 13px;
-            color: #666;
-            font-weight: 400;
-            line-height: 1.5;
-        }
-
-        .step-num {
-            flex-shrink: 0;
-            width: 24px;
-            height: 24px;
-            background: var(--ink);
-            color: var(--paper);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            font-weight: 700;
-        }
-    </style>
-</head>
-
-<body>
-    <div class="page">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+        />
+        <meta name="referrer" content="no-referrer" />
+        <title>ParkingQR · 挪车二维码生成器</title>
+        <meta
+            name="description"
+            content="用浏览器生成挪车贴纸，可选扫码打开联系页或直接读取手机号。无需注册，可离线保存并打印。"
+        />
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e2426'/%3E%3Cpath d='M11 25V8h6a5 5 0 0 1 0 10h-6' stroke='white' fill='none' stroke-width='3.6'/%3E%3Ccircle cx='23.2' cy='23.6' r='2.5' fill='%23ff7840'/%3E%3C/svg%3E"
+        />
+        <link rel="stylesheet" href="style.css" />
+        <style id="pageRule"></style>
+    </head>
+    <body>
         <header>
-            <p class="eyebrow">Parking QR System</p>
-            <h1>停车<span>二维码</span><br>生成器</h1>
-            <p class="subtitle">生成专属车牌二维码，他人扫码即可联系您</p>
-        </header>
-
-        <div class="card">
-            <label class="field-label">落地页 URL</label>
-            <input type="url" id="baseUrlInput" autocomplete="off" spellcheck="false">
-            <p class="field-hint">扫码后跳转的页面地址，默认使用当前目录下的 call.html</p>
-
-            <div style="margin-top:20px">
-                <label class="field-label">车主联系电话</label>
-                <div class="input-row">
-                    <span class="input-prefix">📱 +86</span>
-                    <input type="tel" id="phoneInput" placeholder="13800138000" maxlength="11" inputmode="numeric">
-                </div>
+            <div class="brand">
+                <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+                    <rect x="1" y="1" width="30" height="30" rx="7" fill="#1e2426" />
+                    <path d="M11 25V8h6a5 5 0 0 1 0 10h-6" stroke="white" fill="none" stroke-width="3.6" />
+                    <circle cx="23.2" cy="23.6" r="2.5" fill="#ff7840" /></svg
+                >ParkingQR
             </div>
-
-            <button class="btn" onclick="generate()">
-                <span>生成二维码 →</span>
+            <button type="button" class="local" id="downloadApp" hidden>
+                <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" /></svg
+                >下载离线版
             </button>
-        </div>
-
-        <div class="result" id="result">
-            <div class="result-inner">
-                <div class="result-header">贴纸预览 · 可打印张贴于车内</div>
-                <div class="result-body">
-
-                    <!-- Sticker preview -->
-                    <div class="sticker-preview">
-                        <div class="sticker-top">🚗 临时停车</div>
-                        <div class="sticker-body">
-                            <div class="sticker-headline">扫码<em>联系</em>车主</div>
-                            <div class="sticker-qr-wrap">
-                                <div id="qrcode"></div>
+        </header>
+        <main>
+            <section class="controls">
+                <h1>挪车二维码</h1>
+                <nav class="choices" aria-label="选择挪车方案">
+                    <a href="#web" id="webLink"><span>01</span>网页联系</a>
+                    <a href="#offline" id="offlineLink"><span>02</span>离线号码</a>
+                </nav>
+                <p class="intro" id="intro"></p>
+                <form id="generator" autocomplete="off" novalidate>
+                    <label for="phoneInput">车主手机号</label>
+                    <div class="field" id="field">
+                        <span>+86</span>
+                        <input
+                            id="phoneInput"
+                            autocomplete="off"
+                            autocapitalize="off"
+                            type="tel"
+                            inputmode="tel"
+                            placeholder="输入 11 位手机号码"
+                            aria-describedby="msg"
+                            spellcheck="false"
+                        />
+                        <button id="clear" type="button" disabled aria-label="清空手机号码">清空</button>
+                    </div>
+                    <p id="msg" aria-live="polite">支持粘贴带 +86、空格或短横线的号码。</p>
+                    <fieldset id="webOptions">
+                        <legend>联系页地址</legend>
+                        <input
+                            type="url"
+                            id="baseUrlInput"
+                            aria-label="联系页地址"
+                            placeholder="https://example.com/call.html"
+                            spellcheck="false"
+                            autocapitalize="off"
+                        />
+                        <p id="urlHint" class="hint"></p>
+                        <label class="check"
+                            ><input id="usePlate" type="checkbox" />扫码时验证车牌后四位</label
+                        >
+                        <div id="plateGroup" hidden>
+                            <label for="plate" class="visually-hidden">车牌后四位</label>
+                            <input
+                                id="plate"
+                                type="text"
+                                placeholder="输入车牌后四位，如 A123"
+                                spellcheck="false"
+                                autocapitalize="characters"
+                                autocorrect="off"
+                                autocomplete="off"
+                            />
+                        </div>
+                    </fieldset>
+                    <fieldset id="offlineOptions" hidden>
+                        <legend>扫码结果</legend>
+                        <div class="tabs">
+                            <label
+                                ><input type="radio" name="mode" value="text" checked /><span
+                                    ><svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        fill="none"
+                                        stroke-linecap="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M4 6h16M4 12h16M4 18h10" /></svg
+                                    >纯文本号码</span
+                                ></label
+                            >
+                            <label
+                                ><input type="radio" name="mode" value="tel" /><span
+                                    ><svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        stroke-width="1.8"
+                                        fill="none"
+                                        stroke-linejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            d="M4 3h4l2 5-2.6 2.5c1.5 3 3 4.5 6.1 6.1L16 14l5 2v4c0 1-1 1.5-2 1.4C11 21 3 13 2.6 5 2.5 4 3 3 4 3z"
+                                        /></svg
+                                    >拨号链接</span
+                                ></label
+                            >
+                        </div>
+                        <p id="hint" class="hint">二维码只含 11 位数字，方便查看、复制或手动拨号。</p>
+                    </fieldset>
+                    <div class="notice">
+                        <svg
+                            width="17"
+                            height="17"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            fill="none"
+                            stroke-width="1.9"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 11v6m0-10v2" />
+                        </svg>
+                        <p id="noticeText"></p>
+                    </div>
+                    <p class="error" id="error" role="alert"></p>
+                    <button class="primary" id="generateBtn" type="submit">
+                        <span>生成二维码</span>
+                        <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path d="M3 12h17M14 5l7 7-7 7" />
+                        </svg>
+                    </button>
+                </form>
+            </section>
+            <section class="preview" id="result" aria-label="车贴预览">
+                <canvas id="sticker" width="1200" height="1440" role="img" aria-label="挪车贴纸预览"></canvas>
+                <div class="caption">
+                    <div class="actions">
+                        <button type="button" id="editDesign">
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path d="M4 16 16 4l4 4-12 12H4zm9-9 4 4M12 20h9" /></svg
+                            >外框与提示语
+                        </button>
+                        <button type="button" id="editPaper">
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                fill="none"
+                                aria-hidden="true"
+                            >
+                                <path d="M6 9V3h12v6M6 17H2V9h20v8h-4M6 14h12v7H6z" /></svg
+                            >打印设置
+                        </button>
+                    </div>
+                    <span id="sizeHint"></span>
+                    <p class="densityHint" id="sizeWarning" hidden></p>
+                </div>
+                <div id="exports" hidden>
+                    <button id="downloadBtn" class="primary" type="button">
+                        <svg
+                            width="19"
+                            height="19"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" /></svg
+                        >保存贴纸 PNG
+                    </button>
+                    <div class="save">
+                        <button type="button" id="qrOnly">仅保存二维码</button
+                        ><button type="button" class="print" id="print">预览并打印</button>
+                    </div>
+                </div>
+                <details id="linkDetails" hidden>
+                    <summary>查看二维码中的网址</summary>
+                    <code id="displayUrl"></code>
+                </details>
+            </section>
+        </main>
+        <dialog id="editor" aria-label="贴纸与打印设置">
+            <div class="dialogBar">
+                <div class="selector" aria-label="设置内容">
+                    <button type="button" id="designTab">外框与提示语</button>
+                    <button type="button" id="paperTab">打印设置</button>
+                </div>
+                <button type="button" id="closeEditor" aria-label="关闭设置">×</button>
+            </div>
+            <div class="editBody">
+                <div class="proofPanel">
+                    <canvas id="proof" role="img" aria-label="实时预览"></canvas>
+                    <p id="proofInfo"></p>
+                </div>
+                <div class="settings">
+                    <div id="designSettings">
+                        <fieldset>
+                            <legend>外框样式</legend>
+                            <div id="frames">
+                                <label
+                                    ><input type="radio" name="frame" value="stripe" checked /><span
+                                        ><i></i>警示条纹</span
+                                    ></label
+                                >
+                                <label
+                                    ><input type="radio" name="frame" value="double" /><span
+                                        ><i></i>经典双线</span
+                                    ></label
+                                >
+                                <label
+                                    ><input type="radio" name="frame" value="round" /><span
+                                        ><i></i>圆角边框</span
+                                    ></label
+                                >
+                                <label
+                                    ><input type="radio" name="frame" value="ticket" /><span
+                                        ><i></i>虚线票根</span
+                                    ></label
+                                >
+                                <label
+                                    ><input type="radio" name="frame" value="corners" /><span
+                                        ><i></i>四角标记</span
+                                    ></label
+                                >
+                                <label
+                                    ><input type="radio" name="frame" value="plain" /><span
+                                        ><i></i>无边框</span
+                                    ></label
+                                >
                             </div>
-                            <div class="sticker-note" id="displayNote">—</div>
+                        </fieldset>
+                        <label>提示语模板<select id="preset"></select></label>
+                        <label
+                            >顶部标题<input
+                                type="text"
+                                id="topText"
+                                maxlength="12"
+                                value="临时停车"
+                                autocomplete="off"
+                        /></label>
+                        <label
+                            >扫码说明<input
+                                type="text"
+                                id="mainText"
+                                maxlength="16"
+                                value="扫码联系车主"
+                                autocomplete="off"
+                        /></label>
+                        <label
+                            >底部留言<input
+                                type="text"
+                                id="noteText"
+                                maxlength="32"
+                                value="感谢理解，我会尽快挪车"
+                                autocomplete="off"
+                        /></label>
+                        <p class="hint">文字可直接编辑或清空，仅印在贴纸上。小标签建议使用短句。</p>
+                    </div>
+                    <div id="paperSettings" hidden>
+                        <label
+                            >打印介质<select id="medium">
+                                <option value="mono">A4 纸 · 黑白</option>
+                                <option value="color" selected>A4 纸 · 彩色</option>
+                                <option value="label">标签纸 · 黑白</option>
+                            </select></label
+                        >
+                        <div id="labelSettings" hidden>
+                            <label
+                                >标签规格（宽 × 高）<select id="labelSize">
+                                    <option value="50x40">50 × 40 mm　5040 横版</option>
+                                    <option value="40x30">40 × 30 mm　4030 横版</option>
+                                    <option value="40x60">40 × 60 mm　4060 竖版</option>
+                                    <option value="30x20">30 × 20 mm　3020 横版</option>
+                                    <option value="50x30">50 × 30 mm　5030 横版</option>
+                                    <option value="60x40">60 × 40 mm　6040 横版</option>
+                                    <option value="70x50">70 × 50 mm　7050 横版</option>
+                                    <option value="80x50">80 × 50 mm　8050 横版</option>
+                                    <option value="30x40">30 × 40 mm　3040 竖版</option>
+                                    <option value="40x50">40 × 50 mm　4050 竖版</option>
+                                    <option value="50x70">50 × 70 mm　5070 竖版</option>
+                                    <option value="100x150">100 × 150 mm　竖版</option>
+                                </select></label
+                            >
+                            <p class="hint">
+                                按所选规格满幅排版，一张标签一张贴纸。请在打印机中选择匹配的纸型。
+                            </p>
+                        </div>
+                        <div id="a4Settings">
+                            <label
+                                >打印内容<select id="printContent">
+                                    <option value="sticker">完整贴纸</option>
+                                    <option value="code">仅二维码</option>
+                                </select></label
+                            >
+                            <div class="sizeRow">
+                                <label for="widthMM" id="widthLabel">贴纸宽度</label>
+                                <input
+                                    id="widthMM"
+                                    type="number"
+                                    min="30"
+                                    max="190"
+                                    step="1"
+                                    inputmode="numeric"
+                                    value="85"
+                                />
+                                <span>mm</span>
+                            </div>
+                            <input
+                                id="size"
+                                type="range"
+                                min="30"
+                                max="190"
+                                step="1"
+                                value="85"
+                                aria-label="打印宽度（毫米）"
+                            />
+                            <div class="minMax"><span>30 mm</span><span>190 mm</span></div>
+                            <p class="hint" id="dimensions"></p>
+                        </div>
+                        <p class="densityHint" id="printWarning" hidden></p>
+                        <div class="notice">
+                            打印时选择“实际大小”或 100%，关闭页眉、页脚，边距选“无”。请先试印一张并扫码检查。
                         </div>
                     </div>
-
-                    <div class="qr-url" id="displayUrl"></div>
-
-                    <hr class="divider">
-                    <button class="btn-download" id="downloadBtn">
-                        ⬇ 下载贴纸图片
-                    </button>
+                    <div class="confirm">
+                        <button id="done" type="button">完成</button>
+                        <button id="dialogPrint" type="button" class="primary">打印</button>
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <div class="how-to">
-            <p class="how-to-title">使用说明</p>
-            <div class="steps">
-                <div class="step"><span class="step-num">1</span><span>填写您的手机号，点击生成二维码</span></div>
-                <div class="step"><span class="step-num">2</span><span>下载二维码图片，打印并张贴在车内仪表盘</span></div>
-                <div class="step"><span class="step-num">3</span><span>他人扫码后，页面显示"拨打车主电话"按钮，一键联系您</span></div>
-                <div class="step"><span class="step-num">4</span><span>部署到 GitHub Pages 后替换下方链接中的域名即可</span></div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        // ── XOR + base62 (compact, URL-safe, ~15 chars for 11-digit phone) ──────
-        // KEY must match call.html. Each byte XORs with the corresponding key byte.
-        const KEY = [0x4f, 0xa1, 0x3c, 0x78, 0xd2, 0x05, 0xb9, 0x6e, 0x31, 0xac, 0x57];
-        const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-
-        function encodeB62(bytes) {
-            // Treat bytes as big-endian integer, convert to base62
-            let n = BigInt('0x' + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(''));
-            let s = '';
-            const base = 62n;
-            while (n > 0n) { s = B62[Number(n % base)] + s; n /= base; }
-            return s || '0';
-        }
-
-        function encryptPhone(phone) {
-            const digits = phone.replace(/\D/g, '');
-            const bytes = digits.split('').map((c, i) => c.charCodeAt(0) ^ KEY[i % KEY.length]);
-            return encodeB62(bytes);
-        }
-        // ─────────────────────────────────────────────────────────────────────────
-
-        // Auto-fill call.html URL based on current page location
-        const DEFAULT_URL = (() => {
-            const { origin, pathname } = location;
-            const base = pathname.replace(/\/[^/]*$/, '/');
-            return `${origin}${base}call.html`;
-        })();
-
-        document.getElementById('baseUrlInput').placeholder = DEFAULT_URL;
-
-        async function generate() {
-            const inputVal = document.getElementById('baseUrlInput').value.trim().replace(/[?&].*$/, '');
-            const baseUrl = inputVal || DEFAULT_URL;
-            const raw = document.getElementById('phoneInput').value.trim().replace(/\D/g, '');
-
-            if (inputVal && !/^https?:\/\/.+/.test(inputVal)) {
-                document.getElementById('baseUrlInput').focus();
-                shake(document.getElementById('baseUrlInput'));
-                return;
-            }
-            if (!raw || raw.length < 7) {
-                document.getElementById('phoneInput').focus();
-                shake(document.querySelector('.input-row'));
-                return;
-            }
-
-            const encrypted = encryptPhone(raw);
-            const url = `${baseUrl}?p=${encrypted}`;
-
-            // Update sticker preview
-            document.getElementById('displayNote').textContent = '请尽快移车，谢谢配合 🙏';
-            document.getElementById('displayUrl').textContent = url;
-
-            // Generate QR at 2× physical resolution, display at CSS size via width/height style
-            const container = document.getElementById('qrcode');
-            container.innerHTML = '';
-            const dpr = Math.max(window.devicePixelRatio || 1, 2);
-            const qrPhysical = 180 * dpr;
-            new QRCode(container, {
-                text: url,
-                width: qrPhysical,
-                height: qrPhysical,
-                colorDark: '#111111',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.H
-            });
-
-            // Download: draw full sticker on an offscreen Canvas
-            document.getElementById('downloadBtn').onclick = () => {
-                setTimeout(() => {
-                    const qrCanvas = container.querySelector('canvas');
-                    if (!qrCanvas) return;
-                    drawStickerAndDownload(qrCanvas, raw);
-                }, 150);
-            };
-
-            const result = document.getElementById('result');
-            result.classList.remove('visible');
-            requestAnimationFrame(() => result.classList.add('visible'));
-            result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-
-        function drawStickerAndDownload(qrCanvas, rawPhone) {
-            // Draw at 2× logical pixels so the PNG is crisp on high-DPI screens
-            const SCALE = 2;
-            const W = 480, headerH = 56, titleH = 80, qrSize = 220, noteH = 52, pad = 32;
-            const H = headerH + titleH + qrSize + noteH + pad * 2 + 24;
-
-            const c = document.createElement('canvas');
-            c.width = W * SCALE;
-            c.height = H * SCALE;
-            const ctx = c.getContext('2d');
-            ctx.scale(SCALE, SCALE);
-
-            const ink = '#111111', paper = '#ffffff', accent = '#e05c2a';
-
-            // Background
-            ctx.fillStyle = paper;
-            ctx.fillRect(0, 0, W, H);
-
-            // Border
-            ctx.strokeStyle = ink;
-            ctx.lineWidth = 2;
-            ctx.strokeRect(1, 1, W - 2, H - 2);
-
-            // Header bar
-            ctx.fillStyle = ink;
-            ctx.fillRect(0, 0, W, headerH);
-            ctx.fillStyle = paper;
-            ctx.font = `bold 16px -apple-system, "PingFang SC", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('🚗  临时停车  TEMP PARKING', W / 2, headerH / 2);
-
-            // Headline "扫码联系车主" — "联系" in accent
-            const titleY = headerH + 18;
-            ctx.font = `900 42px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-
-            const part1 = '扫码', mid = '联系', part2 = '车主';
-            const p1w = ctx.measureText(part1).width;
-            const midw = ctx.measureText(mid).width;
-            const p2w = ctx.measureText(part2).width;
-            let cx = (W - p1w - midw - p2w) / 2;
-
-            ctx.fillStyle = ink; ctx.fillText(part1, cx, titleY); cx += p1w;
-            ctx.fillStyle = accent; ctx.fillText(mid, cx, titleY); cx += midw;
-            ctx.fillStyle = ink; ctx.fillText(part2, cx, titleY);
-
-            // QR code — draw from the high-res QR canvas generated by the library
-            const qrX = (W - qrSize) / 2;
-            const qrY = headerH + titleH + 8;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(qrX - 8, qrY - 8, qrSize + 16, qrSize + 16);
-            ctx.strokeStyle = '#e0e0e0';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(qrX - 8, qrY - 8, qrSize + 16, qrSize + 16);
-            ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-
-            // Divider
-            const divY = qrY + qrSize + 16;
-            ctx.strokeStyle = '#dddddd';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([6, 4]);
-            ctx.beginPath(); ctx.moveTo(pad, divY); ctx.lineTo(W - pad, divY); ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Footer note
-            ctx.fillStyle = '#888888';
-            ctx.font = `400 15px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('车主会尽快挪车，谢谢配合 🙏', W / 2, divY + noteH / 2);
-
-            const a = document.createElement('a');
-            a.download = 'parking-sticker.png';
-            a.href = c.toDataURL('image/png');
-            a.click();
-        }
-
-        function formatPhone(n) {
-            if (n.length === 11) return `${n.slice(0, 3)} ${n.slice(3, 7)} ${n.slice(7)}`;
-            return n;
-        }
-
-        function shake(el) {
-            const orig = el.style.borderColor;
-            el.style.borderColor = '#e05c2a';
-            setTimeout(() => el.style.borderColor = orig, 800);
-        }
-
-        document.getElementById('phoneInput').addEventListener('keydown', e => {
-            if (e.key === 'Enter') generate();
-        });
-    </script>
-</body>
-
+        </dialog>
+        <canvas id="printImage" aria-hidden="true"></canvas>
+        <footer><span id="footnote"></span></footer>
+        <noscript>请开启浏览器的 JavaScript 功能后生成二维码。</noscript>
+        <script src="vendor/qrcode.min.js"></script>
+        <script src="contact.js"></script>
+        <script src="sticker.js"></script>
+        <script src="print.js"></script>
+        <script src="generator.js"></script>
+    </body>
 </html>

@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
     <meta name="theme-color" content="#0d0d0d">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>联系车主</title>
@@ -21,7 +22,7 @@
             --surface: #161616;
             --border: #2a2a2a;
             --text: #f0ece4;
-            --dim: #666;
+            --dim: #acaeb1;
             --accent: #f0a500;
             --green: #22c55e;
             --green-dim: rgba(34, 197, 94, 0.12);
@@ -30,14 +31,16 @@
 
         html,
         body {
-            height: 100%;
+            min-height: 100%;
             background: var(--bg);
             color: var(--text);
             font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            overflow: hidden;
+            overflow-x: hidden;
         }
 
         body {
+            min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -342,6 +345,46 @@
         .content.visible {
             display: contents;
         }
+        #plateForm {
+            width: 100%;
+            text-align: center;
+        }
+
+        #plateForm h1 {
+            font-size: 24px;
+            margin-bottom: 12px;
+        }
+
+        #plateForm p {
+            color: var(--dim);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        #plateInput {
+            margin-top: 24px;
+            padding: 16px 0;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid #717174;
+            border-radius: 12px;
+            width: 100%;
+            text-align: center;
+            font-size: 28px;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+        }
+
+        #plateForm #plateError {
+            color: #ff918c;
+            min-height: 40px;
+            padding: 6px 0;
+        }
+
+        #plateForm button {
+            background: var(--accent);
+            color: var(--bg);
+        }
     </style>
 </head>
 
@@ -354,6 +397,15 @@
             <div class="error-title">链接无效</div>
             <div class="error-desc">此二维码未包含有效的联系方式，<br>请重新生成二维码。</div>
         </div>
+
+        <form id="plateForm" hidden autocomplete="off">
+            <h1><label for="plateInput">请输入车牌后四位</label></h1>
+            <p>包括字母和数字，验证通过后可拨打车主电话。</p>
+            <input id="plateInput" type="text" placeholder="A123" autocapitalize="characters"
+                spellcheck="false" autocorrect="off" autocomplete="off" aria-describedby="plateError">
+            <p id="plateError" role="alert"></p>
+            <button class="call-btn" id="verify" type="submit">验证车牌</button>
+        </form>
 
         <!-- Valid state -->
         <div class="content" id="mainContent">
@@ -395,36 +447,81 @@
         }
         // ─────────────────────────────────────────────────────────────────────────
 
-        function showError() {
+        function showError(message) {
+            if (message) document.querySelector('.error-desc').textContent = message;
             document.getElementById('errorCard').classList.add('visible');
         }
 
-        async function init() {
-            const params = new URLSearchParams(location.search);
-            const p = params.get('p');
-            const note = params.get('note');
-
-            if (!p) { showError(); return; }
-
-            let phone;
-            try {
-                phone = decryptPhone(p);
-            } catch (e) {
-                showError(); return;
-            }
-
-            const clean = phone.replace(/\D/g, '');
-            if (clean.length < 7) { showError(); return; }
-
+        function showContact(phone, note) {
             document.getElementById('noteDisplay').textContent = note || '车主会尽快挪车，谢谢配合 🙏';
-            document.getElementById('callBtn').href = `tel:${clean}`;
+            document.getElementById('callBtn').href = `tel:${phone}`;
             document.getElementById('mainContent').classList.add('visible');
+        }
 
+        function requestPlate(fragment) {
+            if (!PlateContact.valid(fragment)) return showError();
+            const form = document.getElementById('plateForm');
+            const input = document.getElementById('plateInput');
+            const message = document.getElementById('plateError');
+            const button = document.getElementById('verify');
+            form.hidden = false;
+            form.onsubmit = async event => {
+                event.preventDefault();
+                if (button.disabled) return;
+                const suffix = PlateContact.normalize(input.value);
+                if (!suffix) {
+                    message.textContent = '请输入四位英文字母或数字。';
+                    input.focus();
+                    return;
+                }
+
+                button.disabled = input.readOnly = true;
+                button.textContent = '正在验证…';
+                message.textContent = '';
+                try {
+                    const phone = await PlateContact.unseal(fragment, suffix);
+                    form.hidden = true;
+                    input.value = '';
+                    showContact(phone);
+                    document.getElementById('callBtn').focus();
+                } catch {
+                    message.textContent = '车牌不匹配或链接有误，请核对后重试。';
+                    input.select();
+                } finally {
+                    button.disabled = input.readOnly = false;
+                    button.textContent = '验证车牌';
+                }
+            };
+        }
+
+        function init() {
             document.getElementById('callBtn').addEventListener('click', () => {
                 if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
             });
+
+            // Only a plate-protected link needs the extra script. Existing stickers
+            // still load with the original call.html alone.
+            if (location.hash.startsWith('#v2.')) {
+                if (!window.crypto?.subtle) return showError('请使用支持安全连接的浏览器打开 HTTPS 链接。');
+                const fragment = location.hash;
+                const script = document.createElement('script');
+                script.src = 'contact.js';
+                script.onload = () => requestPlate(fragment);
+                script.onerror = () => showError('验证组件加载失败，请检查网络后刷新。');
+                document.head.appendChild(script);
+                return;
+            }
+
+            const params = new URLSearchParams(location.search);
+            const p = params.get('p');
+            if (!p || !/^[A-Za-z0-9]{1,15}$/.test(p)) return showError();
+            const phone = decryptPhone(p).replace(/\D/g, '');
+            if (phone.length < 7) return showError();
+            showContact(phone, params.get('note'));
         }
 
+        // A browser may reuse this document for another fragment on the same URL.
+        window.addEventListener('hashchange', () => location.reload());
         init();
     </script>
 </body>
