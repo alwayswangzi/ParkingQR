@@ -8,14 +8,53 @@ const defaultUrl = onSite ? new URL('call.html', location.href).href : '';
 let offline,
     qr,
     revision = 0;
-function phoneNumber() {
-    const raw = phone.value
+
+function compactPhone(value) {
+    return value
         .normalize('NFKC')
         .trim()
         .replace(/[\s\-‐‑–—()]/g, '');
-    const match = /^(?:\+86|0086|86)?(1[3-9]\d{9})$/.exec(raw);
+}
+
+function groupPhone(digits) {
+    return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+}
+
+function phoneNumber() {
+    const match = /^(?:\+86|0086|86)?(1[3-9]\d{9})$/.exec(compactPhone(phone.value));
     return match ? match[1] : '';
 }
+
+function formatPhoneInput() {
+    const raw = compactPhone(phone.value);
+    // Strip a pasted country code only when we have a complete phone number.
+    // Keep invalid input intact rather than silently truncating it.
+    const digits = phoneNumber() || raw;
+    if (!/^\d*$/.test(digits)) return;
+    const formatted = groupPhone(digits);
+    if (phone.value === formatted) return;
+
+    const beforeCaret = compactPhone(phone.value.slice(0, phone.selectionStart));
+    const position = Math.max(0, beforeCaret.length - (raw.length - digits.length));
+    const caret = groupPhone(digits.slice(0, position)).length;
+    phone.value = formatted;
+    phone.setSelectionRange(caret, caret);
+}
+
+// Delete the adjacent digit along with its separator, so the caret never gets stuck.
+phone.addEventListener('beforeinput', (event) => {
+    const pos = phone.selectionStart;
+    if (event.isComposing || pos !== phone.selectionEnd) return;
+    if (event.inputType === 'deleteContentBackward' && phone.value[pos - 1] === ' ') {
+        phone.setSelectionRange(Math.max(0, pos - 2), pos);
+    } else if (event.inputType === 'deleteContentForward' && phone.value[pos] === ' ') {
+        phone.setSelectionRange(pos, pos + 2);
+    }
+});
+phone.addEventListener('input', (event) => {
+    if (!event.isComposing) formatPhoneInput();
+});
+phone.addEventListener('compositionend', formatPhoneInput);
 
 function landingPage() {
     const raw = baseInput.value.trim() || defaultUrl;
@@ -118,7 +157,7 @@ async function generate(event) {
     const attempt = revision;
     const n = phoneNumber();
     if (!n) return invalid('请输入正确的 11 位中国大陆手机号。', phone);
-    phone.value = n;
+    phone.value = groupPhone(n);
 
     let payload;
     if (offline) {

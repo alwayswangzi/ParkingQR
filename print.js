@@ -12,6 +12,47 @@ const messages = [
 ];
 const textFields = ['topText', 'mainText', 'noteText'];
 
+// Only persist layout preferences. Never serialize the form or a QR payload.
+const printPreferenceKey = 'ParkingQR.print.v1';
+const printSelects = ['medium', 'labelSize', 'printContent'];
+
+function savePrintPreferences() {
+    const prefs = {
+        frame: document.querySelector('input[name=frame]:checked').value,
+        width: Number($('size').value),
+    };
+    for (const id of printSelects) prefs[id] = $(id).value;
+    try {
+        localStorage.setItem(printPreferenceKey, JSON.stringify(prefs));
+    } catch {
+        // Private browsing and file URLs may only support in-memory changes.
+    }
+}
+
+function restorePrintPreferences() {
+    let prefs;
+    try {
+        prefs = JSON.parse(localStorage.getItem(printPreferenceKey));
+    } catch {
+        return;
+    }
+    if (!prefs || typeof prefs !== 'object') return;
+    for (const radio of document.querySelectorAll('input[name=frame]')) {
+        if (radio.value === prefs.frame) radio.checked = true;
+    }
+    for (const id of printSelects) {
+        if (Array.from($(id).options).some((option) => option.value === prefs[id])) $(id).value = prefs[id];
+    }
+    const range = $('size');
+    if (
+        Number.isInteger(prefs.width) &&
+        prefs.width >= Number(range.min) &&
+        prefs.width <= Number(range.max)
+    ) {
+        range.value = $('widthMM').value = prefs.width;
+    }
+}
+
 function printOptions() {
     const medium = $('medium').value;
     const label = medium === 'label';
@@ -46,7 +87,11 @@ function refreshDesign() {
     const printHeight = onlyQR ? width : height;
     const media = $('medium').selectedOptions[0].textContent;
     const description = dimensions(width, printHeight);
-    $('sizeHint').textContent = media + ' · ' + (onlyQR ? '仅印二维码 ' : '') + description;
+    const paper = label ? '标签纸 · ' + (width > height ? '横版' : '竖版') : media;
+    const item = label ? '满幅尺寸' : onlyQR ? '二维码尺寸' : '贴纸尺寸';
+    $('paperType').textContent = paper;
+    $('sizeLabel').textContent = item;
+    $('sizeHint').textContent = description;
     const dense = qr && (onlyQR ? width : codeSize) / (qr.getModuleCount() + 8) < 0.35;
     for (const warning of [$('sizeWarning'), $('printWarning')]) {
         warning.hidden = !dense;
@@ -100,11 +145,10 @@ function refreshDesign() {
             w,
             h
         );
-    $('proofInfo').textContent = showPage
-        ? label
-            ? '满幅标签 · ' + description
-            : media + ' · 210 × 297 mm'
-        : '贴纸预览 · ' + dimensions(width, height);
+    $('proofInfo').textContent = label ? paper + ' · 黑白' : paper + ' · 210 × 297 mm';
+    $('proofSize').textContent = showPage
+        ? item + ' ' + description
+        : '贴纸预览 ' + dimensions(width, height);
 }
 
 function openEditor(paper) {
@@ -118,6 +162,7 @@ function openEditor(paper) {
 }
 
 function initPrinting() {
+    restorePrintPreferences();
     const preset = $('preset');
     messages.forEach(([heading, headline], index) => {
         preset.add(new Option(heading + ' · ' + headline, index));
@@ -135,6 +180,14 @@ function initPrinting() {
             if (!input.value || !input.validity.valid) return;
             $('size').value = input.value;
         }
+        if (
+            input.name === 'frame' ||
+            printSelects.includes(input.id) ||
+            input.id === 'size' ||
+            input.id === 'widthMM'
+        ) {
+            savePrintPreferences();
+        }
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(refreshDesign);
     });
@@ -142,9 +195,14 @@ function initPrinting() {
         // The range clamps and rounds typed values to the supported millimeters.
         if ($('widthMM').value) $('size').value = $('widthMM').value;
         $('widthMM').value = $('size').value;
+        savePrintPreferences();
         refreshDesign();
     };
-    $('editPaper').onclick = $('paperTab').onclick = $('print').onclick = () => openEditor(true);
+    $('paperSummary').onclick =
+        $('editPaper').onclick =
+        $('paperTab').onclick =
+        $('print').onclick =
+            () => openEditor(true);
     $('editDesign').onclick = $('designTab').onclick = () => openEditor(false);
     $('closeEditor').onclick = $('done').onclick = () => $('editor').close();
     $('dialogPrint').onclick = () => {

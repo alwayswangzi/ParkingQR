@@ -140,7 +140,8 @@ button:disabled {
     padding: 8px 0;
     background: none;
     font-size: 21px;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.5px;
+    word-spacing: 2px;
     font-variant-numeric: tabular-nums;
     outline: 0;
     border: 0;
@@ -272,8 +273,8 @@ legend {
     align-items: center;
     justify-content: center;
     flex-direction: column;
-    gap: 22px;
-    padding: 30px 24px 26px;
+    gap: 17px;
+    padding: 24px;
     min-width: 0;
     background-color: #eaeae4;
     background-image: radial-gradient(#cfd0c8 0.9px, transparent 1px);
@@ -295,11 +296,44 @@ legend {
     text-align: center;
     line-height: 1.65;
 }
-.caption strong {
+#paperSummary {
+    width: min(100%, 360px);
+    display: grid;
+    grid-template-columns: 1fr 1.25fr auto;
+    text-align: left;
+    gap: 12px;
+    padding: 12px 14px;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #d3d4cd;
+    border-radius: 11px;
+    box-shadow: 0 2px 4px #1e24260a;
+    font-variant-numeric: tabular-nums;
+}
+#paperSummary:hover {
+    border-color: var(--accent);
+}
+#paperSummary span + span {
+    padding-left: 15px;
+    border-left: 1px solid var(--rule);
+}
+#paperSummary small {
     display: block;
-    color: var(--ink);
-    font-size: 14px;
-    margin-bottom: 3px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dim);
+    margin-bottom: 2px;
+}
+#paperSummary strong {
+    display: block;
+    font-size: 17px;
+    line-height: 1.4;
+    font-weight: 750;
+    white-space: nowrap;
+}
+#paperSummary #sizeHint,
+#paperSummary svg {
+    color: #b04017;
 }
 footer {
     font-size: 13px;
@@ -593,10 +627,18 @@ body:has(dialog[open]) {
     padding: 22px;
     min-width: 0;
 }
-.proofPanel p {
-    font-size: 13px;
-    color: #535856;
+.proofDetails {
     text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+#proofInfo {
+    display: block;
+    font-size: 15px;
+}
+#proofSize {
+    font-weight: 700;
+    color: #9d3511;
+    font-size: 17px;
 }
 #proof {
     display: block;
@@ -888,8 +930,11 @@ body:has(dialog[open]) {
     .proofPanel {
         padding: 10px;
     }
-    .proofPanel p {
-        font-size: 12px;
+    #proofInfo {
+        font-size: 13px;
+    }
+    #proofSize {
+        font-size: 15px;
     }
     .confirm {
         position: sticky;
@@ -897,5 +942,36 @@ body:has(dialog[open]) {
         background: white;
         padding: 7px 0;
         box-shadow: 0 9px 0 9px #fff;
+    }
+}
+
+@media (max-width: 440px), (min-width: 771px) and (max-width: 890px) {
+    #paperSummary {
+        padding: 10px 12px;
+        gap: 9px;
+    }
+    #paperSummary span + span {
+        padding-left: 11px;
+    }
+    #paperSummary strong {
+        font-size: 16px;
+    }
+}
+@media (max-width: 370px) {
+    #paperSummary {
+        padding: 9px;
+        gap: 6px;
+    }
+    #paperSummary span + span {
+        padding-left: 8px;
+    }
+    #paperSummary strong {
+        font-size: 14px;
+    }
+    #paperSummary svg {
+        width: 14px;
+    }
+    #phoneInput {
+        word-spacing: 1px;
     }
 }

@@ -61,13 +61,13 @@
                             autocapitalize="off"
                             type="tel"
                             inputmode="tel"
-                            placeholder="输入 11 位手机号码"
+                            placeholder="1380 0138 000"
                             aria-describedby="msg"
                             spellcheck="false"
                         />
                         <button id="clear" type="button" disabled aria-label="清空手机号码">清空</button>
                     </div>
-                    <p id="msg" aria-live="polite">支持粘贴带 +86、空格或短横线的号码。</p>
+                    <p id="msg" aria-live="polite">输入 11 位手机号，支持粘贴带 +86、空格或短横线的号码。</p>
                     <fieldset id="webOptions">
                         <legend>联系页地址</legend>
                         <input
@@ -168,6 +168,21 @@
                 </form>
             </section>
             <section class="preview" id="result" aria-label="车贴预览">
+                <button id="paperSummary" type="button" aria-haspopup="dialog" title="点击修改打印设置">
+                    <span><small>纸型</small><strong id="paperType"></strong></span>
+                    <span><small id="sizeLabel">贴纸尺寸</small><strong id="sizeHint"></strong></span>
+                    <svg
+                        width="17"
+                        height="17"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
                 <canvas id="sticker" width="1200" height="1440" role="img" aria-label="挪车贴纸预览"></canvas>
                 <div class="caption">
                     <div class="actions">
@@ -198,7 +213,6 @@
                             >打印设置
                         </button>
                     </div>
-                    <span id="sizeHint"></span>
                     <p class="densityHint" id="sizeWarning" hidden></p>
                 </div>
                 <div id="exports" hidden>
@@ -237,7 +251,9 @@
             <div class="editBody">
                 <div class="proofPanel">
                     <canvas id="proof" role="img" aria-label="实时预览"></canvas>
-                    <p id="proofInfo"></p>
+                    <div class="proofDetails">
+                        <strong id="proofInfo"></strong><span id="proofSize"></span>
+                    </div>
                 </div>
                 <div class="settings">
                     <div id="designSettings">
