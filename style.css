@@ -975,3 +975,110 @@ body:has(dialog[open]) {
         word-spacing: 1px;
     }
 }
+
+#qrSettings {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+}
+.codeRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.codeRow + .codeRow {
+    margin-top: 6px;
+}
+#scaleReadout {
+    margin-left: auto;
+    font-size: 14px;
+    color: #a83911;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+#qrScale {
+    min-width: 0;
+    flex: 1;
+    height: 32px;
+    accent-color: var(--accent);
+}
+#qrReset {
+    color: var(--dim);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.nudge {
+    font-size: 21px;
+    border-radius: 8px;
+    border: 1px solid #c5c8bf;
+    height: 36px;
+    width: 36px;
+    line-height: 1;
+    flex: none;
+}
+.nudge:not(:disabled):hover,
+#qrReset:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+.nudge:disabled {
+    opacity: 0.38;
+}
+#widthMM {
+    width: 78px;
+    text-align: center;
+}
+@media (max-width: 420px) {
+    .codeRow,
+    .sizeRow {
+        gap: 6px;
+    }
+    #widthMM {
+        width: 63px;
+        padding: 5px;
+    }
+    #scaleReadout {
+        font-size: 13px;
+    }
+    #qrSettings .hint {
+        font-size: 12px;
+    }
+}
+@media (max-width: 350px) {
+    #qrSettings .codeRow:first-child {
+        flex-wrap: wrap;
+    }
+    #widthLabel {
+        font-size: 13px;
+    }
+    #scaleReadout {
+        font-size: 12px;
+    }
+    .nudge {
+        width: 32px;
+    }
+}
+
+@media (max-width: 700px) {
+    #paperSettings .notice {
+        margin: 11px 0 0;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+    #paperSettings #dimensions {
+        display: none;
+    }
+    #qrSettings {
+        margin-top: 10px;
+        padding-top: 9px;
+    }
+    .sizeRow,
+    #a4Settings,
+    #labelSettings {
+        margin-top: 10px;
+    }
+    #size {
+        margin-top: 8px;
+    }
+}

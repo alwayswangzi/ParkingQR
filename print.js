@@ -20,6 +20,7 @@ function savePrintPreferences() {
     const prefs = {
         frame: document.querySelector('input[name=frame]:checked').value,
         width: Number($('size').value),
+        qrScale: Number($('qrScale').value),
     };
     for (const id of printSelects) prefs[id] = $(id).value;
     try {
@@ -43,14 +44,16 @@ function restorePrintPreferences() {
     for (const id of printSelects) {
         if (Array.from($(id).options).some((option) => option.value === prefs[id])) $(id).value = prefs[id];
     }
-    const range = $('size');
-    if (
-        Number.isInteger(prefs.width) &&
-        prefs.width >= Number(range.min) &&
-        prefs.width <= Number(range.max)
-    ) {
-        range.value = $('widthMM').value = prefs.width;
+    for (const [id, value] of [
+        ['size', prefs.width],
+        ['qrScale', prefs.qrScale],
+    ]) {
+        const range = $(id);
+        if (Number.isInteger(value) && value >= Number(range.min) && value <= Number(range.max)) {
+            range.value = value;
+        }
     }
+    $('widthMM').value = $('size').value;
 }
 
 function printOptions() {
@@ -63,6 +66,7 @@ function printOptions() {
     return {
         label,
         onlyQR,
+        scale: Number($('qrScale').value) / 100,
         width,
         height,
         top,
@@ -100,7 +104,15 @@ function refreshDesign() {
     $('widthLabel').textContent = onlyQR ? '二维码边长' : '贴纸宽度';
     $('dimensions').textContent = onlyQR
         ? '含四周白边，居中打印。'
-        : '贴纸 ' + description + '，含白边的二维码边长约 ' + codeSize.toFixed(1) + ' mm。';
+        : '完整贴纸 ' + description + '，居中打印。';
+    $('qrSettings').hidden = onlyQR;
+    $('scaleReadout').textContent = $('qrScale').value + '% · ' + codeSize.toFixed(1) + ' mm';
+    for (const id of ['size', 'qrScale']) {
+        const control = $(id);
+        const prefix = id === 'size' ? 'size' : 'qr';
+        $(prefix + 'Down').disabled = control.value === control.min;
+        $(prefix + 'Up').disabled = control.value === control.max;
+    }
     $('labelSettings').hidden = !label;
     $('a4Settings').hidden = label;
     $('dialogPrint').hidden = !qr;
@@ -184,6 +196,7 @@ function initPrinting() {
             input.name === 'frame' ||
             printSelects.includes(input.id) ||
             input.id === 'size' ||
+            input.id === 'qrScale' ||
             input.id === 'widthMM'
         ) {
             savePrintPreferences();
@@ -191,6 +204,16 @@ function initPrinting() {
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(refreshDesign);
     });
+    function adjust(id, delta) {
+        const control = $(id);
+        control.value = delta ? Number(control.value) + delta : control.defaultValue;
+        control.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    $('qrDown').onclick = () => adjust('qrScale', -1);
+    $('qrUp').onclick = () => adjust('qrScale', 1);
+    $('qrReset').onclick = () => adjust('qrScale', 0);
+    $('sizeDown').onclick = () => adjust('size', -1);
+    $('sizeUp').onclick = () => adjust('size', 1);
     $('widthMM').onchange = () => {
         // The range clamps and rounds typed values to the supported millimeters.
         if ($('widthMM').value) $('size').value = $('widthMM').value;

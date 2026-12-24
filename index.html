@@ -357,6 +357,9 @@
                             >
                             <div class="sizeRow">
                                 <label for="widthMM" id="widthLabel">贴纸宽度</label>
+                                <button type="button" class="nudge" id="sizeDown" aria-label="减少 1 毫米">
+                                    −
+                                </button>
                                 <input
                                     id="widthMM"
                                     type="number"
@@ -366,6 +369,9 @@
                                     inputmode="numeric"
                                     value="85"
                                 />
+                                <button type="button" class="nudge" id="sizeUp" aria-label="增加 1 毫米">
+                                    +
+                                </button>
                                 <span>mm</span>
                             </div>
                             <input
@@ -380,10 +386,25 @@
                             <div class="minMax"><span>30 mm</span><span>190 mm</span></div>
                             <p class="hint" id="dimensions"></p>
                         </div>
-                        <p class="densityHint" id="printWarning" hidden></p>
-                        <div class="notice">
-                            打印时选择“实际大小”或 100%，关闭页眉、页脚，边距选“无”。请先试印一张并扫码检查。
+                        <div id="qrSettings">
+                            <div class="codeRow">
+                                <label for="qrScale">贴纸内二维码</label>
+                                <output id="scaleReadout" for="qrScale">100%</output>
+                                <button type="button" id="qrReset">还原</button>
+                            </div>
+                            <div class="codeRow">
+                                <button type="button" class="nudge" id="qrDown" aria-label="缩小二维码 1%">
+                                    −
+                                </button>
+                                <input id="qrScale" type="range" min="70" max="110" step="1" value="100" />
+                                <button type="button" class="nudge" id="qrUp" aria-label="放大二维码 1%">
+                                    +
+                                </button>
+                            </div>
+                            <p class="hint">含白边，按 1% 调整（70%–110%）。</p>
                         </div>
+                        <p class="densityHint" id="printWarning" hidden></p>
+                        <div class="notice">缩放选 100%，边距选“无”，关闭页眉和页脚。请先试印并扫码。</div>
                     </div>
                     <div class="confirm">
                         <button id="done" type="button">完成</button>

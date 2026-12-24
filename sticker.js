@@ -1,7 +1,7 @@
 'use strict';
 
 // Use the matrix from the pinned QRCode.js instead of scaling its canvas twice.
-// Only paint whole modules, with four white modules on every edge.
+// Snap module boundaries to whole pixels to keep fine size adjustments sharp.
 function makeMatrix(data) {
     const renderer = new QRCode(document.createElement('div'), {
         text: data,
@@ -14,16 +14,19 @@ function makeMatrix(data) {
 
 function paintCode(ctx, matrix, x, y, size) {
     const count = matrix.getModuleCount();
-    const step = Math.floor(size / (count + 8));
-    const side = (count + 8) * step;
+    const side = Math.round(size);
     const left = Math.round(x + (size - side) / 2);
     const top = Math.round(y + (size - side) / 2);
+    // Reserve four modules of white space on each side. Adjacent dark cells
+    // share the same snapped edge even when the pitch is fractional.
+    const edge = Array.from({ length: count + 1 }, (_, i) => Math.round(((i + 4) * side) / (count + 8)));
     ctx.fillStyle = '#fff';
     ctx.fillRect(left, top, side, side);
     ctx.fillStyle = '#000';
     for (let r = 0; r < count; r++) {
         for (let c = 0; c < count; c++) {
-            if (matrix.isDark(r, c)) ctx.fillRect(left + (c + 4) * step, top + (r + 4) * step, step, step);
+            if (matrix.isDark(r, c))
+                ctx.fillRect(left + edge[c], top + edge[r], edge[c + 1] - edge[c], edge[r + 1] - edge[r]);
         }
     }
     return side;
@@ -55,6 +58,7 @@ function caption(ctx, text, x, y, width, height, weight, color, maxLines = 1) {
             candidate.splice(0, candidate.length, parts[1], parts[2]);
         }
         if (candidate.length > 1 && Array.from(candidate[candidate.length - 1]).length === 1) continue;
+        if (candidate.slice(1).some((line) => /^[，。！？、：；.,!?]/u.test(line))) continue;
         const widest = Math.max(...candidate.map((line) => ctx.measureText(line).width));
         const fit = Math.min(height / (1.2 * candidate.length), (width * 100) / widest);
         if (fit > px) {
@@ -164,7 +168,7 @@ function frame(ctx, style, w, h, bar, accent) {
 // The order and dimensions of label stock are physical (width × height).
 // Landscape labels place the message beside the QR rather than stretching it.
 function drawSticker(canvas, matrix, options) {
-    const { width, height, style, top, title, note, mono } = options;
+    const { width, height, style, top, title, note, mono, scale = 1 } = options;
     const density = Math.max(12, 1440 / Math.max(width, height));
     const w = (canvas.width = Math.round(width * density));
     const h = (canvas.height = Math.round(height * density));
@@ -180,7 +184,19 @@ function drawSticker(canvas, matrix, options) {
     };
     const accent = mono && style === 'stripe' ? '#fff' : colors[style];
     const wide = w > h;
-    const bar = top ? h * (wide ? 0.177 : 0.128) : 0;
+    // Reserve enough space for 110% magnification, then let the surrounding
+    // text bands give up space only if the enlarged code actually needs it.
+    const header = top ? h * (wide ? 0.177 : 0.128) : 0;
+    const heading = title ? h * 0.145 : 0;
+    const footer = note ? h * 0.117 : 0;
+    const above = (header || h * 0.03) + heading;
+    const below = footer || h * 0.035;
+    const base = wide
+        ? Math.min(title || note ? 0.586 * w : 0.9 * w, h - header - h * 0.086, h * 0.83)
+        : Math.min(w * 0.82, h - above - below);
+    const side = base * scale;
+    const fit = Math.min(1, (h - side) / (above + below));
+    const bar = wide ? Math.min(header, h - side - h * 0.086) : header * fit;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, w, h);
     frame(ctx, style, w, h, bar, accent);
@@ -188,13 +204,13 @@ function drawSticker(canvas, matrix, options) {
     const letterSpaced = top.length <= 5 ? Array.from(top).join(' ') : top;
     caption(ctx, letterSpaced, w / 2, bar * 0.56, w * 0.56, bar * 0.55, 750, lightHeader ? '#fff' : accent);
     const mainInk = style === 'stripe' ? ink : accent;
-    let side, x, y;
+    let x, y;
     if (wide) {
         const heightLeft = h - bar - h * 0.066;
-        side = Math.min(title || note ? 0.586 * w : 0.9 * w, heightLeft);
-        x = title || note ? 0.045 * h : (w - side) / 2;
+        const space = Math.max(side, base);
+        x = title || note ? 0.045 * h + (space - side) / 2 : (w - side) / 2;
         y = bar + (h - bar - side) / 2;
-        const start = x + side + 0.012 * w,
+        const start = 0.045 * h + space + 0.012 * w,
             room = w - start - h * (style === 'corners' ? 0.11 : 0.065),
             center = start + room / 2;
         if (title)
@@ -222,15 +238,21 @@ function drawSticker(canvas, matrix, options) {
                 3
             );
     } else {
-        const headline = title ? h * 0.145 : 0;
-        const footer = note ? h * 0.117 : 0;
-        const start = bar + headline + (bar ? 0 : h * 0.03);
-        const end = h - footer - (note ? 0 : h * 0.035);
-        side = Math.min(w * 0.9, end - start);
+        const start = above * fit;
+        const end = h - below * fit;
         x = (w - side) / 2;
         y = start + (end - start - side) / 2;
-        caption(ctx, title, w / 2, start - headline * 0.47, w * 0.855, headline * 0.71, 850, mainInk);
-        caption(ctx, note, w / 2, h - footer * 0.6, w * 0.835, footer * 0.61, 600, ink, 2);
+        caption(
+            ctx,
+            title,
+            w / 2,
+            start - heading * fit * 0.47,
+            w * 0.855,
+            heading * fit * 0.71,
+            850,
+            mainInk
+        );
+        caption(ctx, note, w / 2, h - footer * fit * 0.6, w * 0.835, footer * fit * 0.61, 600, ink, 2);
     }
     const rendered = matrix ? paintCode(ctx, matrix, x, y, side) : side;
     if (!matrix) placeholder(ctx, x, y, side);
