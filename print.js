@@ -12,6 +12,18 @@ const messages = [
 ];
 const textFields = ['topText', 'mainText', 'noteText'];
 
+// Guide the person scanning the sticker, without replacing a custom message
+// or a different template the owner has chosen.
+function updateScanNote(useCamera) {
+    const note = useCamera ? '请用手机自带相机' : $('noteText').defaultValue;
+    if (messages[0][2] === note) return;
+    messages[0][2] = note;
+    if ($('preset').value === '0') {
+        $('noteText').value = note;
+        refreshDesign();
+    }
+}
+
 // Only persist layout preferences. Never serialize the form or a QR payload.
 const printPreferenceKey = 'ParkingQR.print.v1';
 const printSelects = ['medium', 'labelSize', 'printContent'];

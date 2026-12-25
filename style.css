@@ -215,6 +215,17 @@ legend {
 .tabs input:focus-visible + span {
     outline: 3px solid #ee673d;
 }
+#offlineOptions a {
+    color: #a83911;
+    font-weight: 650;
+    white-space: nowrap;
+    text-underline-offset: 3px;
+}
+@media (max-width: 390px), (min-width: 771px) and (max-width: 800px) {
+    .tabs svg {
+        display: none;
+    }
+}
 .hint {
     min-height: 1em;
 }

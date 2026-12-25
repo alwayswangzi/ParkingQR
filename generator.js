@@ -98,13 +98,40 @@ function encodeLegacyPhone(phone) {
     return encodeB62(bytes);
 }
 
+// A scanner decides which actions to offer. Offline codes cannot run page
+// scripts or detect which app will read the printed sticker.
+const offlineFormats = {
+    text: {
+        hint: '微信扫一扫建议选此项。码里只有 11 位数字，方便复制或手动拨号。',
+        encode: (number) => number,
+    },
+    tel: {
+        hint: '微信扫一扫可能只显示 tel:+86… 文本。请用手机自带相机试扫，或改选纯文本号码。',
+        encode: (number) => 'tel:+86' + number,
+    },
+    vcard: {
+        hint: '支持 vCard 的扫码器可显示联系人和手机号。微信可能只显示名片原文，请先试扫。',
+        // ASCII keeps the QR encoder from prepending a BOM before BEGIN:VCARD.
+        encode: (number) =>
+            [
+                'BEGIN:VCARD',
+                'VERSION:3.0',
+                'N:ParkingQR;;;;',
+                'FN:ParkingQR',
+                'TEL;TYPE=CELL:' + number,
+                'END:VCARD',
+                '',
+            ].join('\r\n'),
+    },
+};
+
 function updateHints() {
     const check = $('usePlate').checked;
     $('plateGroup').hidden = !check;
-    $('hint').textContent =
-        $('generator').elements.mode.value === 'tel'
-            ? '支持 tel: 的扫码器会提供拨号入口，仍需手动确认。'
-            : '二维码只含 11 位数字，方便查看、复制或手动拨号。';
+    const mode = $('generator').elements.mode.value;
+    const hint = offlineFormats[mode].hint;
+    if ($('hint').textContent !== hint) $('hint').textContent = hint;
+    updateScanNote(offline && mode === 'tel');
     $('noticeText').textContent = offline
         ? '任何拿到二维码或照片的人都能读取完整号码。离线码无法验证车牌或远程停用。'
         : check
@@ -137,7 +164,7 @@ function switchMode() {
     $('webOptions').hidden = $('webOptions').disabled = offline;
     $('offlineOptions').hidden = $('offlineOptions').disabled = !offline;
     $('intro').textContent = offline
-        ? '扫码直接读取手机号码，不用打开网页。'
+        ? '号码写在二维码里，读取时无需访问本站。'
         : '扫码联网打开联系页，点击按钮联系车主。';
     $('footnote').textContent = offline
         ? '请用支持离线识别的相机或扫码器。读取号码无需联网，实际拨打仍需可用的通话服务。'
@@ -161,7 +188,7 @@ async function generate(event) {
 
     let payload;
     if (offline) {
-        payload = $('generator').elements.mode.value === 'tel' ? 'tel:+86' + n : n;
+        payload = offlineFormats[$('generator').elements.mode.value].encode(n);
     } else {
         const url = landingPage();
         if (!url) return invalid('请填写有效的 HTTP 或 HTTPS 联系页地址。', baseInput);
