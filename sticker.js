@@ -75,14 +75,16 @@ function caption(ctx, text, x, y, width, height, weight, color, maxLines = 1) {
     );
 }
 
-function drawCorners(ctx, x, y, w, h, length) {
+function drawCorners(ctx, x, y, w, h, length, radius = 0) {
+    length = Math.max(length, radius + ctx.lineWidth);
     ctx.beginPath();
     for (const dx of [1, -1])
         for (const dy of [1, -1]) {
             const left = x + (dx === 1 ? 0 : w),
                 top = y + (dy === 1 ? 0 : h);
             ctx.moveTo(left + dx * length, top);
-            ctx.lineTo(left, top);
+            if (radius) ctx.arcTo(left, top, left, top + dy * length, radius);
+            else ctx.lineTo(left, top);
             ctx.lineTo(left, top + dy * length);
         }
     ctx.stroke();
@@ -115,17 +117,56 @@ function placeholder(ctx, x, y, size) {
     ctx.restore();
 }
 
-function frame(ctx, style, w, h, bar, accent) {
+function borderPath(w, h, inset, radius) {
+    const path = new Path2D();
+    const right = w - inset;
+    const bottom = h - inset;
+    if (path.roundRect) path.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, radius);
+    else {
+        // arcTo also works on browsers predating roundRect.
+        path.moveTo(inset + radius, inset);
+        path.arcTo(right, inset, right, bottom, radius);
+        path.arcTo(right, bottom, inset, bottom, radius);
+        path.arcTo(inset, bottom, inset, inset, radius);
+        path.arcTo(inset, inset, right, inset, radius);
+        path.closePath();
+    }
+    return path;
+}
+
+function frame(ctx, style, w, h, bar, accent, labelRadius, density) {
+    if (style === 'plain') return;
     const unit = Math.min(w, h);
-    const inset = unit * 0.013;
+    const weight = unit * (style === 'corners' ? 0.025 : style === 'ticket' ? 0.008 : 0.012);
+    const padding = unit * 0.013 * (style === 'corners' ? 2 : style === 'ticket' ? 1.5 : 1);
+    // On rounded stock, keep the outside of the stroke at least 0.5 mm
+    // from the cut. Inset arcs share the cut's center where space permits.
+    const inset = labelRadius ? Math.max(padding, density * 0.5 + weight / 2) : padding;
+    const radius = labelRadius
+        ? Math.max(labelRadius * density - inset, weight)
+        : style === 'round' ? unit * 0.09 : 0;
+    const innerRadius = (extra) => Math.max(radius - extra, radius * 0.4);
+    function outline(extra = 0) {
+        const edge = inset + extra;
+        if (!radius) {
+            ctx.strokeRect(edge, edge, w - 2 * edge, h - 2 * edge);
+            return;
+        }
+        const path = borderPath(w, h, edge, innerRadius(extra));
+        ctx.stroke(path);
+        if (style === 'stripe') ctx.clip(path);
+    }
+    let innerEdge = weight / 2;
     ctx.save();
-    ctx.lineWidth = unit * 0.012;
+    ctx.lineWidth = weight;
     ctx.strokeStyle = accent;
     ctx.fillStyle = accent;
+    if (style === 'stripe') ctx.strokeStyle = ctx.fillStyle = '#172023';
+    if (style === 'ticket') ctx.setLineDash([unit * 0.032, unit * 0.017]);
+    if (style === 'corners') {
+        drawCorners(ctx, inset, inset, w - 2 * inset, h - 2 * inset, unit * 0.14, radius);
+    } else outline();
     if (style === 'stripe') {
-        ctx.fillStyle = '#172023';
-        ctx.strokeStyle = ctx.fillStyle;
-        ctx.strokeRect(inset, inset, w - 2 * inset, h - 2 * inset);
         if (bar) {
             ctx.fillRect(inset, inset, w - 2 * inset, bar - inset);
             ctx.fillStyle = accent;
@@ -141,30 +182,34 @@ function frame(ctx, style, w, h, bar, accent) {
                 }
         }
     } else if (style === 'double') {
-        ctx.strokeRect(inset, inset, w - 2 * inset, h - 2 * inset);
+        const gap = unit * 0.0169;
         ctx.lineWidth = unit * 0.004;
-        ctx.strokeRect(2.3 * inset, 2.3 * inset, w - 4.6 * inset, h - 4.6 * inset);
+        outline(gap);
+        innerEdge = gap + ctx.lineWidth / 2;
     } else if (style === 'round') {
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, unit * 0.09);
-        else ctx.rect(inset, inset, w - 2 * inset, h - 2 * inset);
-        ctx.stroke();
         if (bar) {
+            const top = labelRadius ? Math.max(bar * 0.15, inset + weight * 1.5) : bar * 0.15;
+            const height = bar * 0.99 - top;
             ctx.beginPath();
-            if (ctx.roundRect) ctx.roundRect(w * 0.18, bar * 0.15, w * 0.64, bar * 0.84, bar * 0.4);
-            else ctx.rect(w * 0.18, bar * 0.15, w * 0.64, bar * 0.84);
+            if (ctx.roundRect) ctx.roundRect(w * 0.18, top, w * 0.64, height, bar * 0.4);
+            else ctx.rect(w * 0.18, top, w * 0.64, height);
             ctx.fill();
         }
     } else if (style === 'ticket') {
-        ctx.setLineDash([unit * 0.032, unit * 0.017]);
-        ctx.lineWidth = unit * 0.008;
-        ctx.strokeRect(inset * 1.5, inset * 1.5, w - 3 * inset, h - 3 * inset);
         if (bar) ctx.fillRect(w * 0.32, bar, w * 0.36, unit * 0.006);
-    } else if (style === 'corners') {
-        ctx.lineWidth = unit * 0.025;
-        drawCorners(ctx, 2 * inset, 2 * inset, w - 4 * inset, h - 4 * inset, unit * 0.14);
     }
     ctx.restore();
+    if (labelRadius) return { inset: inset + innerEdge, radius: innerRadius(innerEdge) };
+}
+
+// Keep the lower-left finder of a dense landscape QR clear of the inner arc.
+// At most three of the four white modules may extend into the corner.
+function labelCodeLeft(interior, bottom, moduleSize) {
+    const { inset, radius } = interior;
+    const center = inset + radius;
+    const white = Math.floor(3 * moduleSize);
+    const dy = Math.max(0, center - bottom - white);
+    return center - Math.sqrt(Math.max(0, radius ** 2 - dy ** 2)) - white;
 }
 
 // The order and dimensions of label stock are physical (width × height).
@@ -197,7 +242,7 @@ function drawSticker(canvas, matrix, options) {
         : Math.min(w * 0.82, h - above - below);
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, w, h);
-    frame(ctx, style, w, h, bar, accent);
+    const interior = frame(ctx, style, w, h, bar, accent, options.labelRadius, density);
     const lightHeader = style === 'stripe' || style === 'round';
     const letterSpaced = top.length <= 5 ? Array.from(top).join(' ') : top;
     caption(ctx, letterSpaced, w / 2, bar * 0.56, w * 0.56, bar * 0.55, 750, lightHeader ? '#fff' : accent);
@@ -248,13 +293,20 @@ function drawSticker(canvas, matrix, options) {
     // Draw the QR last so its quiet zone can cover text. Keep the outer
     // frame clear when an enlarged code approaches the edge of a wide label.
     const side = base * scale;
-    const inset = style === 'plain' ? 0 : h * (style === 'stripe' ? 0.02 : 0.04);
-    const x = wide && (title || note) ? Math.max(inset, 0.045 * h + (base - side) / 2) : (w - side) / 2;
+    const inset = style === 'plain' ? 0 : h * (style === 'stripe' && !interior ? 0.02 : 0.04);
+    let x = wide && (title || note) ? Math.max(inset, 0.045 * h + (base - side) / 2) : (w - side) / 2;
     const y = wide
         ? Math.min((h + bar - side) / 2, h - inset - side)
         : (h + above - below - side) / 2;
+    if (interior && wide && matrix) {
+        x = Math.max(x, labelCodeLeft(interior, h - y - side, side / (matrix.getModuleCount() + 8)));
+    }
+    // A square white background must not erase the curved lower corners.
+    ctx.save();
+    if (interior) ctx.clip(borderPath(w, h, interior.inset, interior.radius));
     const rendered = matrix ? paintCode(ctx, matrix, x, y, side) : side;
     if (!matrix) placeholder(ctx, x, y, side);
+    ctx.restore();
     if (mono) {
         // Map all ink (including colored glyphs) to pure black for thermal labels.
         const image = ctx.getImageData(0, 0, w, h);

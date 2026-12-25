@@ -702,6 +702,17 @@ body:has(dialog[open]) {
     font-weight: 400;
     font-size: 16px;
 }
+.settings .radiusRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+}
+.settings .radiusRow select {
+    width: min(58%, 170px);
+    margin: 0;
+}
 .messageInput {
     position: relative;
     margin-top: 5px;

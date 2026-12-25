@@ -29,7 +29,7 @@ function updateScanNote(useCamera) {
 
 // Only persist layout preferences. Never serialize the form or a QR payload.
 const printPreferenceKey = 'ParkingQR.print.v1';
-const printSelects = ['medium', 'labelSize', 'printContent'];
+const printSelects = ['medium', 'labelSize', 'labelRadius', 'printContent'];
 
 function savePrintPreferences() {
     const prefs = {
@@ -91,6 +91,7 @@ function printOptions() {
     }
     return {
         label,
+        labelRadius: label ? Number($('labelRadius').value) : 0,
         onlyQR,
         scale: Number($('qrScale').value) / 100,
         width,
@@ -118,6 +119,9 @@ function refreshDesign() {
     const { width, height, onlyQR, label, pageWidth, pageHeight, printHeight, offsetX, offsetY } = opt;
     const { codeSize, areas } = drawSticker(poster, qr, opt);
     poster.style.width = 'min(100%, ' + Math.min(324, (425 * width) / height) + 'px)';
+    // Match the paper silhouette on screen. The actual border is drawn on the canvas.
+    const radius = opt.labelRadius * 100;
+    poster.style.borderRadius = radius ? `${radius / width}% / ${radius / height}%` : '';
     const media = $('medium').selectedOptions[0].textContent;
     const description = dimensions(width, printHeight);
     const paper = label ? '标签纸 · ' + (width > height ? '横版' : '竖版') : media;
@@ -168,6 +172,7 @@ function refreshDesign() {
     if (!$('editor').open) return opt;
     const showPage = !$('paperSettings').hidden;
     const proof = $('proof');
+    proof.style.borderRadius = poster.style.borderRadius;
     const zoom = showPage
         ? Math.min(900 / pageWidth, 1100 / pageHeight)
         : Math.min(900 / width, 1100 / height);
