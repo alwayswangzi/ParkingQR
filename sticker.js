@@ -91,6 +91,8 @@ function drawCorners(ctx, x, y, w, h, length) {
 function placeholder(ctx, x, y, size) {
     const edge = size * 0.86;
     ctx.save();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y, size, size);
     ctx.translate(x + size / 2, y + size / 2);
     ctx.scale(edge / 760, edge / 760);
     ctx.fillStyle = '#f5f5f1';
@@ -184,19 +186,15 @@ function drawSticker(canvas, matrix, options) {
     };
     const accent = mono && style === 'stripe' ? '#fff' : colors[style];
     const wide = w > h;
-    // Reserve enough space for 110% magnification, then let the surrounding
-    // text bands give up space only if the enlarged code actually needs it.
-    const header = top ? h * (wide ? 0.177 : 0.128) : 0;
+    // Lay out the frame and captions at 100%, independent of the QR scale.
+    const bar = top ? h * (wide ? 0.177 : 0.128) : 0;
     const heading = title ? h * 0.145 : 0;
     const footer = note ? h * 0.117 : 0;
-    const above = (header || h * 0.03) + heading;
+    const above = (bar || h * 0.03) + heading;
     const below = footer || h * 0.035;
     const base = wide
-        ? Math.min(title || note ? 0.586 * w : 0.9 * w, h - header - h * 0.086, h * 0.83)
+        ? Math.min(title || note ? 0.586 * w : 0.9 * w, h - bar - h * 0.086, h * 0.83)
         : Math.min(w * 0.82, h - above - below);
-    const side = base * scale;
-    const fit = Math.min(1, (h - side) / (above + below));
-    const bar = wide ? Math.min(header, h - side - h * 0.086) : header * fit;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, w, h);
     frame(ctx, style, w, h, bar, accent);
@@ -204,13 +202,9 @@ function drawSticker(canvas, matrix, options) {
     const letterSpaced = top.length <= 5 ? Array.from(top).join(' ') : top;
     caption(ctx, letterSpaced, w / 2, bar * 0.56, w * 0.56, bar * 0.55, 750, lightHeader ? '#fff' : accent);
     const mainInk = style === 'stripe' ? ink : accent;
-    let x, y;
     if (wide) {
         const heightLeft = h - bar - h * 0.066;
-        const space = Math.max(side, base);
-        x = title || note ? 0.045 * h + (space - side) / 2 : (w - side) / 2;
-        y = bar + (h - bar - side) / 2;
-        const start = 0.045 * h + space + 0.012 * w,
+        const start = 0.045 * h + base + 0.012 * w,
             room = w - start - h * (style === 'corners' ? 0.11 : 0.065),
             center = start + room / 2;
         if (title)
@@ -238,22 +232,18 @@ function drawSticker(canvas, matrix, options) {
                 3
             );
     } else {
-        const start = above * fit;
-        const end = h - below * fit;
-        x = (w - side) / 2;
-        y = start + (end - start - side) / 2;
-        caption(
-            ctx,
-            title,
-            w / 2,
-            start - heading * fit * 0.47,
-            w * 0.855,
-            heading * fit * 0.71,
-            850,
-            mainInk
-        );
-        caption(ctx, note, w / 2, h - footer * fit * 0.6, w * 0.835, footer * fit * 0.61, 600, ink, 2);
+        caption(ctx, title, w / 2, above - heading * 0.47, w * 0.855, heading * 0.71, 850, mainInk);
+        caption(ctx, note, w / 2, h - footer * 0.6, w * 0.835, footer * 0.61, 600, ink, 2);
     }
+
+    // Draw the QR last so its quiet zone can cover text. Keep the outer
+    // frame clear when an enlarged code approaches the edge of a wide label.
+    const side = base * scale;
+    const inset = style === 'plain' ? 0 : h * (style === 'stripe' ? 0.02 : 0.04);
+    const x = wide && (title || note) ? Math.max(inset, 0.045 * h + (base - side) / 2) : (w - side) / 2;
+    const y = wide
+        ? Math.min((h + bar - side) / 2, h - inset - side)
+        : (h + above - below - side) / 2;
     const rendered = matrix ? paintCode(ctx, matrix, x, y, side) : side;
     if (!matrix) placeholder(ctx, x, y, side);
     if (mono) {

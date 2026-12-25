@@ -192,6 +192,14 @@ function initPrinting() {
         preset.add(new Option(heading + ' · ' + headline, index));
     });
     preset.add(new Option('自定义文案', 'custom'));
+    for (const button of document.querySelectorAll('.messageInput button')) {
+        const input = $(button.getAttribute('aria-controls'));
+        button.onclick = () => {
+            input.value = '';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+        };
+    }
     let pending;
     $('editor').addEventListener('input', (event) => {
         const input = event.target;

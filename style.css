@@ -221,11 +221,6 @@ legend {
     white-space: nowrap;
     text-underline-offset: 3px;
 }
-@media (max-width: 390px), (min-width: 771px) and (max-width: 800px) {
-    .tabs svg {
-        display: none;
-    }
-}
 .hint {
     min-height: 1em;
 }
@@ -680,7 +675,7 @@ body:has(dialog[open]) {
     margin-top: 13px;
 }
 .settings select,
-.settings input[type='text'],
+.messageInput input,
 #widthMM {
     border-radius: 8px;
     border: 1px solid #a9adac;
@@ -695,6 +690,30 @@ body:has(dialog[open]) {
     font-family: inherit;
     font-weight: 400;
     font-size: 16px;
+}
+.messageInput {
+    position: relative;
+    margin-top: 5px;
+}
+.settings .messageInput input {
+    margin: 0;
+    padding-right: 56px;
+}
+.messageInput button {
+    position: absolute;
+    inset: 1px 1px 1px auto;
+    width: 50px;
+    border-radius: 7px;
+    font-size: 13px;
+    color: var(--dim);
+}
+.messageInput button:hover,
+.messageInput button:focus-visible {
+    color: #a83911;
+    background: #fff4ec;
+}
+.messageInput input:placeholder-shown + button {
+    display: none;
 }
 #frames {
     display: grid;
@@ -885,10 +904,13 @@ body:has(dialog[open]) {
     #designSettings > label {
         margin-top: 9px;
     }
-    .settings input[type='text'],
+    .messageInput,
+    .settings select {
+        margin-top: 3px;
+    }
+    .messageInput input,
     .settings select {
         height: 38px;
-        margin-top: 3px;
         padding: 6px 10px;
     }
 }

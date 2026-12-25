@@ -109,20 +109,6 @@ const offlineFormats = {
         hint: '微信扫一扫可能只显示 tel:+86… 文本。请用手机自带相机试扫，或改选纯文本号码。',
         encode: (number) => 'tel:+86' + number,
     },
-    vcard: {
-        hint: '支持 vCard 的扫码器可显示联系人和手机号。微信可能只显示名片原文，请先试扫。',
-        // ASCII keeps the QR encoder from prepending a BOM before BEGIN:VCARD.
-        encode: (number) =>
-            [
-                'BEGIN:VCARD',
-                'VERSION:3.0',
-                'N:ParkingQR;;;;',
-                'FN:ParkingQR',
-                'TEL;TYPE=CELL:' + number,
-                'END:VCARD',
-                '',
-            ].join('\r\n'),
-    },
 };
 
 function updateHints() {
