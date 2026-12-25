@@ -61,7 +61,6 @@
                             autocapitalize="off"
                             type="tel"
                             inputmode="tel"
-                            placeholder="1380 0138 000"
                             aria-describedby="msg"
                             spellcheck="false"
                         />
@@ -217,19 +216,36 @@
                     <p class="densityHint" id="sizeWarning" hidden></p>
                 </div>
                 <div id="exports" hidden>
-                    <button id="downloadBtn" class="primary" type="button">
-                        <svg
-                            width="19"
-                            height="19"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            aria-hidden="true"
-                        >
-                            <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" /></svg
-                        >保存贴纸 PNG
-                    </button>
+                    <div class="downloads">
+                        <button id="downloadBtn" class="primary" type="button">
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                aria-hidden="true"
+                            >
+                                <path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5" /></svg
+                            >保存为图片
+                        </button>
+                        <button id="savePdf" class="primary" type="button" title="按当前打印设置保存为 PDF">
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6" /></svg
+                            >保存为 PDF
+                        </button>
+                    </div>
+                    <p id="pdfError" class="error" role="alert"></p>
                     <div class="save">
                         <button type="button" id="qrOnly">仅保存二维码</button
                         ><button type="button" class="print" id="print">预览并打印</button>
@@ -245,6 +261,7 @@
             <div class="dialogBar">
                 <div class="selector" aria-label="设置内容">
                     <button type="button" id="designTab">外框与提示语</button>
+                    <button type="button" id="areaTab">文字区域</button>
                     <button type="button" id="paperTab">打印设置</button>
                 </div>
                 <button type="button" id="closeEditor" aria-label="关闭设置">×</button>
@@ -331,6 +348,32 @@
                             <button type="button" aria-label="清空底部留言" aria-controls="noteText">清空</button>
                         </div>
                         <p class="hint">提示语仅印在贴纸上，小标签建议用短句。</p>
+                    </div>
+                    <div id="areaSettings" hidden>
+                        <div id="mainArea" class="areaGroup" role="group" aria-labelledby="mainHeading">
+                            <div class="areaHeader">
+                                <strong id="mainHeading">扫码说明</strong>
+                                <span id="mainDimensions"></span>
+                                <button type="button" aria-label="还原扫码说明宽高">还原</button>
+                            </div>
+                        </div>
+                        <div id="noteArea" class="areaGroup" role="group" aria-labelledby="noteHeading">
+                            <div class="areaHeader">
+                                <strong id="noteHeading">底部留言</strong>
+                                <span id="noteDimensions"></span>
+                                <button type="button" aria-label="还原底部留言宽高">还原</button>
+                            </div>
+                        </div>
+                        <p class="hint">文字自动适应区域，虚线框仅供预览。</p>
+                        <template id="areaRow">
+                            <div class="areaRow">
+                                <label></label>
+                                <button type="button" class="nudge">−</button>
+                                <input type="range" min="50" step="1" value="100" />
+                                <button type="button" class="nudge">+</button>
+                                <output></output>
+                            </div>
+                        </template>
                     </div>
                     <div id="paperSettings" hidden>
                         <label
@@ -426,9 +469,11 @@
                         </div>
                         <p class="densityHint" id="printWarning" hidden></p>
                         <div class="notice">缩放选 100%，边距选“无”，关闭页眉和页脚。请先试印并扫码。</div>
+                        <p id="dialogPdfError" class="error" role="alert"></p>
                     </div>
                     <div class="confirm">
                         <button id="done" type="button">完成</button>
+                        <button id="dialogPdf" type="button" hidden>保存为 PDF</button>
                         <button id="dialogPrint" type="button" class="primary">打印</button>
                     </div>
                 </div>
@@ -440,6 +485,7 @@
         <script src="vendor/qrcode.min.js"></script>
         <script src="contact.js"></script>
         <script src="sticker.js"></script>
+        <script src="pdf.js"></script>
         <script src="print.js"></script>
         <script src="generator.js"></script>
     </body>

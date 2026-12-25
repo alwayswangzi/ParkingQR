@@ -146,11 +146,6 @@ button:disabled {
     outline: 0;
     border: 0;
 }
-#phoneInput::placeholder {
-    color: #858b8b;
-    font-size: 15px;
-    letter-spacing: 0;
-}
 #clear {
     font-size: 13px;
     color: var(--dim);
@@ -475,9 +470,24 @@ footer {
 #exports {
     width: min(100%, 324px);
 }
+.downloads {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+.downloads .primary {
+    gap: 6px;
+    font-size: 14px;
+    padding: 13px 4px;
+    white-space: nowrap;
+}
 .error {
     font-size: 14px;
     color: #ac321a;
+}
+#pdfError:not(:empty),
+#dialogPdfError:not(:empty) {
+    margin-top: 10px;
 }
 #error:not(:empty) {
     margin-bottom: 12px;
@@ -564,7 +574,7 @@ summary {
     font-weight: 600;
 }
 .actions button:hover,
-#done:hover {
+.confirm button:not(.primary):not(:disabled):hover {
     border-color: var(--accent);
     color: var(--accent);
 }
@@ -604,6 +614,7 @@ body:has(dialog[open]) {
 .selector button {
     font-weight: 640;
     padding: 9px 16px;
+    white-space: nowrap;
     border-radius: 7px;
     color: var(--dim);
 }
@@ -715,6 +726,41 @@ body:has(dialog[open]) {
 .messageInput input:placeholder-shown + button {
     display: none;
 }
+.areaGroup + .areaGroup {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--rule);
+}
+.areaHeader,
+.areaRow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+.areaHeader span,
+.areaRow output {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: #a83911;
+}
+.areaRow {
+    margin-top: 12px;
+}
+.areaRow output {
+    min-width: 44px;
+    text-align: right;
+}
+.areaRow input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    accent-color: var(--accent);
+}
+#areaSettings .hint {
+    margin-top: 18px;
+}
 #frames {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -817,12 +863,16 @@ body:has(dialog[open]) {
     padding: 11px;
     font-size: 15px;
     font-weight: 600;
+    white-space: nowrap;
 }
-#done {
+#done,
+#dialogPdf {
     border: 1px solid #c6c9c3;
 }
-#done:only-child,
-#done:has(+ [hidden]) {
+#dialogPdf:disabled {
+    color: var(--dim);
+}
+#done:has(~ #dialogPrint[hidden]) {
     background: var(--ink);
     color: white;
 }
@@ -915,6 +965,10 @@ body:has(dialog[open]) {
     }
 }
 @media (max-width: 365px) {
+    .downloads .primary {
+        font-size: 13px;
+        gap: 4px;
+    }
     .actions button {
         font-size: 12px;
         gap: 4px;
@@ -975,6 +1029,11 @@ body:has(dialog[open]) {
         background: white;
         padding: 7px 0;
         box-shadow: 0 9px 0 9px #fff;
+        gap: 7px;
+    }
+    .confirm button {
+        padding: 11px 4px;
+        font-size: 14px;
     }
 }
 
@@ -1035,7 +1094,8 @@ body:has(dialog[open]) {
     height: 32px;
     accent-color: var(--accent);
 }
-#qrReset {
+#qrReset,
+.areaHeader button {
     color: var(--dim);
     font-size: 13px;
     text-decoration: underline;
@@ -1051,6 +1111,7 @@ body:has(dialog[open]) {
     flex: none;
 }
 .nudge:not(:disabled):hover,
+.areaHeader button:hover,
 #qrReset:hover {
     color: var(--accent);
     border-color: var(--accent);
@@ -1063,6 +1124,8 @@ body:has(dialog[open]) {
     text-align: center;
 }
 @media (max-width: 420px) {
+    .areaRow,
+    .areaHeader,
     .codeRow,
     .sizeRow {
         gap: 6px;
@@ -1071,6 +1134,8 @@ body:has(dialog[open]) {
         width: 63px;
         padding: 5px;
     }
+    .areaHeader span,
+    .areaRow output,
     #scaleReadout {
         font-size: 13px;
     }
@@ -1079,6 +1144,12 @@ body:has(dialog[open]) {
     }
 }
 @media (max-width: 350px) {
+    .selector {
+        gap: 2px;
+    }
+    .selector button {
+        padding-inline: 6px;
+    }
     #qrSettings .codeRow:first-child {
         flex-wrap: wrap;
     }
@@ -1094,6 +1165,17 @@ body:has(dialog[open]) {
 }
 
 @media (max-width: 700px) {
+    .areaGroup + .areaGroup {
+        margin-top: 12px;
+        padding-top: 10px;
+    }
+    .areaRow {
+        margin-top: 8px;
+    }
+    #areaSettings .hint {
+        margin-top: 10px;
+        font-size: 12px;
+    }
     #paperSettings .notice {
         margin: 11px 0 0;
         padding: 8px 10px;

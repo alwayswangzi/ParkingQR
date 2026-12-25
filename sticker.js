@@ -174,7 +174,7 @@ function drawSticker(canvas, matrix, options) {
     const density = Math.max(12, 1440 / Math.max(width, height));
     const w = (canvas.width = Math.round(width * density));
     const h = (canvas.height = Math.round(height * density));
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const ink = '#172023';
     const colors = {
         stripe: '#ff8746',
@@ -202,38 +202,47 @@ function drawSticker(canvas, matrix, options) {
     const letterSpaced = top.length <= 5 ? Array.from(top).join(' ') : top;
     caption(ctx, letterSpaced, w / 2, bar * 0.56, w * 0.56, bar * 0.55, 750, lightHeader ? '#fff' : accent);
     const mainInk = style === 'stripe' ? ink : accent;
+    // Scale each text box around its original center. Keep the geometry
+    // for the editor overlay, which is never painted onto the sticker.
+    const areas = {};
+    function message(key, text, x, y, boxWidth, boxHeight, weight, color, lines) {
+        if (!text) return;
+        const size = options.areas?.[key];
+        const cw = boxWidth * (size?.width ?? 1);
+        const ch = boxHeight * (size?.height ?? 1);
+        areas[key] = { x: (x - cw / 2) / w, y: (y - ch / 2) / h, width: cw / w, height: ch / h };
+        caption(ctx, text, x, y, cw, ch, weight, color, lines);
+    }
     if (wide) {
         const heightLeft = h - bar - h * 0.066;
         const start = 0.045 * h + base + 0.012 * w,
             room = w - start - h * (style === 'corners' ? 0.11 : 0.065),
             center = start + room / 2;
-        if (title)
-            caption(
-                ctx,
-                title,
-                center,
-                bar + heightLeft * (note ? 0.37 : 0.53),
-                room,
-                heightLeft * (note ? 0.49 : 0.7),
-                850,
-                mainInk,
-                3
-            );
-        if (note)
-            caption(
-                ctx,
-                note,
-                center,
-                bar + heightLeft * (title ? 0.82 : 0.54),
-                room,
-                heightLeft * (title ? 0.3 : 0.58),
-                600,
-                ink,
-                3
-            );
+        message(
+            'main',
+            title,
+            center,
+            bar + heightLeft * (note ? 0.37 : 0.53),
+            room,
+            heightLeft * (note ? 0.49 : 0.7),
+            850,
+            mainInk,
+            3
+        );
+        message(
+            'note',
+            note,
+            center,
+            bar + heightLeft * (title ? 0.82 : 0.54),
+            room,
+            heightLeft * (title ? 0.3 : 0.58),
+            600,
+            ink,
+            3
+        );
     } else {
-        caption(ctx, title, w / 2, above - heading * 0.47, w * 0.855, heading * 0.71, 850, mainInk);
-        caption(ctx, note, w / 2, h - footer * 0.6, w * 0.835, footer * 0.61, 600, ink, 2);
+        message('main', title, w / 2, above - heading * 0.47, w * 0.855, heading * 0.71, 850, mainInk, 2);
+        message('note', note, w / 2, h - footer * 0.6, w * 0.835, footer * 0.61, 600, ink, 2);
     }
 
     // Draw the QR last so its quiet zone can cover text. Keep the outer
@@ -256,5 +265,5 @@ function drawSticker(canvas, matrix, options) {
         }
         ctx.putImageData(image, 0, 0);
     }
-    return (rendered * width) / w;
+    return { codeSize: (rendered * width) / w, areas };
 }

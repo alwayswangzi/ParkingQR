@@ -11,6 +11,9 @@ const messages = [
     ['临时停车', '扫码挪车', '谢谢配合'],
 ];
 const textFields = ['topText', 'mainText', 'noteText'];
+const areaKeys = ['main', 'note'];
+const areaRanges = new Map();
+const editorTabs = ['design', 'area', 'paper'];
 
 // Guide the person scanning the sticker, without replacing a custom message
 // or a different template the owner has chosen.
@@ -34,6 +37,9 @@ function savePrintPreferences() {
         width: Number($('size').value),
         qrScale: Number($('qrScale').value),
     };
+    for (const [id, { control }] of areaRanges) {
+        if (control.value !== control.defaultValue) prefs[id] = Number(control.value);
+    }
     for (const id of printSelects) prefs[id] = $(id).value;
     try {
         localStorage.setItem(printPreferenceKey, JSON.stringify(prefs));
@@ -56,10 +62,8 @@ function restorePrintPreferences() {
     for (const id of printSelects) {
         if (Array.from($(id).options).some((option) => option.value === prefs[id])) $(id).value = prefs[id];
     }
-    for (const [id, value] of [
-        ['size', prefs.width],
-        ['qrScale', prefs.qrScale],
-    ]) {
+    for (const id of ['size', 'qrScale', ...areaRanges.keys()]) {
+        const value = id === 'size' ? prefs.width : prefs[id];
         const range = $(id);
         if (Number.isInteger(value) && value >= Number(range.min) && value <= Number(range.max)) {
             range.value = value;
@@ -74,7 +78,17 @@ function printOptions() {
     const onlyQR = !label && $('printContent').value === 'code';
     const size = Number($('size').value);
     const [width, height] = label ? $('labelSize').value.split('x').map(Number) : [size, size * 1.2];
+    const pageWidth = label ? width : 210;
+    const pageHeight = label ? height : 297;
+    const printHeight = onlyQR ? width : height;
     const [top, title, note] = textFields.map((id) => $(id).value.trim());
+    const areas = {};
+    for (const key of areaKeys) {
+        areas[key] = {
+            width: Number($(key + 'Width').value) / 100,
+            height: Number($(key + 'Height').value) / 100,
+        };
+    }
     return {
         label,
         onlyQR,
@@ -84,10 +98,14 @@ function printOptions() {
         top,
         title,
         note,
+        areas,
         mono: medium !== 'color',
         style: document.querySelector('input[name=frame]:checked').value,
-        pageWidth: label ? width : 210,
-        pageHeight: label ? height : 297,
+        pageWidth,
+        pageHeight,
+        printHeight,
+        offsetX: (pageWidth - width) / 2,
+        offsetY: (pageHeight - printHeight) / 2,
     };
 }
 
@@ -97,10 +115,9 @@ function dimensions(w, h) {
 
 function refreshDesign() {
     const opt = printOptions();
-    const { width, height, onlyQR, label, pageWidth, pageHeight } = opt;
-    const codeSize = drawSticker(poster, qr, opt);
+    const { width, height, onlyQR, label, pageWidth, pageHeight, printHeight, offsetX, offsetY } = opt;
+    const { codeSize, areas } = drawSticker(poster, qr, opt);
     poster.style.width = 'min(100%, ' + Math.min(324, (425 * width) / height) + 'px)';
-    const printHeight = onlyQR ? width : height;
     const media = $('medium').selectedOptions[0].textContent;
     const description = dimensions(width, printHeight);
     const paper = label ? '标签纸 · ' + (width > height ? '横版' : '竖版') : media;
@@ -127,6 +144,7 @@ function refreshDesign() {
     }
     $('labelSettings').hidden = !label;
     $('a4Settings').hidden = label;
+    $('dialogPdf').hidden = !qr || $('paperSettings').hidden;
     $('dialogPrint').hidden = !qr;
     $('dialogPrint').textContent = $('paperSettings').hidden ? '打印设置' : '开始打印';
     const printCanvas = $('printImage');
@@ -134,7 +152,7 @@ function refreshDesign() {
         const image = onlyQR ? codeOnly(qr, Math.max(1440, width * 12)) : poster;
         printCanvas.width = image.width;
         printCanvas.height = image.height;
-        printCanvas.getContext('2d').drawImage(image, 0, 0);
+        printCanvas.getContext('2d', { willReadFrequently: true }).drawImage(image, 0, 0);
     } else {
         printCanvas.width = printCanvas.height = 1;
     }
@@ -144,10 +162,10 @@ function refreshDesign() {
         @page {size: ${pageWidth}mm ${pageHeight}mm; margin: 0}
         @media print {
             #printImage {width:${width}mm; height:${printHeight}mm;
-                left:${(pageWidth - width) / 2}mm;top:${(pageHeight - printHeight) / 2}mm}
+                left:${offsetX}mm;top:${offsetY}mm}
         }`;
 
-    if (!$('editor').open) return;
+    if (!$('editor').open) return opt;
     const showPage = !$('paperSettings').hidden;
     const proof = $('proof');
     const zoom = showPage
@@ -169,23 +187,83 @@ function refreshDesign() {
             w,
             h
         );
+    if (!$('areaSettings').hidden) drawAreaGuides(pen, areas, opt);
     $('proofInfo').textContent = label ? paper + ' · 黑白' : paper + ' · 210 × 297 mm';
     $('proofSize').textContent = showPage
         ? item + ' ' + description
         : '贴纸预览 ' + dimensions(width, height);
+    return opt;
 }
 
-function openEditor(paper) {
-    $('designSettings').hidden = paper;
-    $('paperSettings').hidden = !paper;
-    $('paperTab').setAttribute('aria-pressed', String(paper));
-    $('designTab').setAttribute('aria-pressed', String(!paper));
+function drawAreaGuides(pen, areas, opt) {
+    const { width, height } = pen.canvas;
+    pen.save();
+    pen.lineWidth = 4;
+    pen.setLineDash([14, 8]);
+    pen.strokeStyle = '#c4481b';
+    for (const key of areaKeys) {
+        const box = areas[key];
+        $(key + 'Dimensions').textContent = box
+            ? dimensions(box.width * opt.width, box.height * opt.height)
+            : '未填写文字';
+        if (box) pen.strokeRect(box.x * width, box.y * height, box.width * width, box.height * height);
+    }
+    pen.restore();
+    for (const { control, minus, plus, output } of areaRanges.values()) {
+        output.textContent = control.value + '%';
+        control.setAttribute('aria-valuetext', output.textContent);
+        minus.disabled = control.value === control.min;
+        plus.disabled = control.value === control.max;
+    }
+}
+
+function openEditor(tab) {
+    for (const name of editorTabs) {
+        $(name + 'Settings').hidden = name !== tab;
+        $(name + 'Tab').setAttribute('aria-pressed', String(name === tab));
+    }
     if (!$('editor').open) $('editor').showModal();
     $('editor').scrollTop = 0;
     refreshDesign();
 }
 
+function adjustRange(id, delta) {
+    const control = $(id);
+    control.value = delta ? Number(control.value) + delta : control.defaultValue;
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function initAreaControls() {
+    for (const key of areaKeys) {
+        const group = $(key + 'Area');
+        const name = $(key + 'Heading').textContent;
+        group.querySelector('button').onclick = () => {
+            $(key + 'Width').value = 100;
+            adjustRange(key + 'Height', 0);
+        };
+        for (const [axis, label, max] of [['Width', '宽度', 110], ['Height', '高度', 130]]) {
+            const row = $('areaRow').content.firstElementChild.cloneNode(true);
+            const control = row.querySelector('input');
+            const [minus, plus] = row.querySelectorAll('button');
+            const output = row.querySelector('output');
+            control.id = key + axis;
+            control.max = max;
+            control.setAttribute('aria-label', name + label);
+            row.querySelector('label').htmlFor = control.id;
+            row.querySelector('label').textContent = label;
+            output.setAttribute('for', control.id);
+            minus.setAttribute('aria-label', '减小' + name + label);
+            plus.setAttribute('aria-label', '增大' + name + label);
+            minus.onclick = () => adjustRange(control.id, -1);
+            plus.onclick = () => adjustRange(control.id, 1);
+            areaRanges.set(control.id, { control, minus, plus, output });
+            group.appendChild(row);
+        }
+    }
+}
+
 function initPrinting() {
+    initAreaControls();
     restorePrintPreferences();
     const preset = $('preset');
     messages.forEach(([heading, headline], index) => {
@@ -215,6 +293,7 @@ function initPrinting() {
         if (
             input.name === 'frame' ||
             printSelects.includes(input.id) ||
+            areaRanges.has(input.id) ||
             input.id === 'size' ||
             input.id === 'qrScale' ||
             input.id === 'widthMM'
@@ -224,16 +303,11 @@ function initPrinting() {
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(refreshDesign);
     });
-    function adjust(id, delta) {
-        const control = $(id);
-        control.value = delta ? Number(control.value) + delta : control.defaultValue;
-        control.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    $('qrDown').onclick = () => adjust('qrScale', -1);
-    $('qrUp').onclick = () => adjust('qrScale', 1);
-    $('qrReset').onclick = () => adjust('qrScale', 0);
-    $('sizeDown').onclick = () => adjust('size', -1);
-    $('sizeUp').onclick = () => adjust('size', 1);
+    $('qrDown').onclick = () => adjustRange('qrScale', -1);
+    $('qrUp').onclick = () => adjustRange('qrScale', 1);
+    $('qrReset').onclick = () => adjustRange('qrScale', 0);
+    $('sizeDown').onclick = () => adjustRange('size', -1);
+    $('sizeUp').onclick = () => adjustRange('size', 1);
     $('widthMM').onchange = () => {
         // The range clamps and rounds typed values to the supported millimeters.
         if ($('widthMM').value) $('size').value = $('widthMM').value;
@@ -241,15 +315,12 @@ function initPrinting() {
         savePrintPreferences();
         refreshDesign();
     };
-    $('paperSummary').onclick =
-        $('editPaper').onclick =
-        $('paperTab').onclick =
-        $('print').onclick =
-            () => openEditor(true);
-    $('editDesign').onclick = $('designTab').onclick = () => openEditor(false);
+    $('paperSummary').onclick = $('editPaper').onclick = $('print').onclick = () => openEditor('paper');
+    $('editDesign').onclick = () => openEditor('design');
+    for (const tab of editorTabs) $(tab + 'Tab').onclick = () => openEditor(tab);
     $('closeEditor').onclick = $('done').onclick = () => $('editor').close();
     $('dialogPrint').onclick = () => {
-        if ($('paperSettings').hidden) return openEditor(true);
+        if ($('paperSettings').hidden) return openEditor('paper');
         if (!qr) return;
         refreshDesign();
         $('editor').close();

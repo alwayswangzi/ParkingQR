@@ -131,6 +131,7 @@ function clearResult() {
     $('generateBtn').disabled = false;
     $('generateBtn').querySelector('span').textContent = '生成二维码';
     $('error').textContent = '';
+    $('pdfError').textContent = $('dialogPdfError').textContent = '';
     $('clear').disabled = !phone.value;
     $('exports').hidden = $('linkDetails').hidden = true;
     $('linkDetails').open = false;
@@ -226,14 +227,18 @@ async function generate(event) {
     }
 }
 
-function download(href, filename) {
+function download(file, filename) {
+    const href = file instanceof Blob ? URL.createObjectURL(file) : file;
     const link = document.createElement('a');
     link.download = filename;
     link.href = href;
-    document.body.appendChild(link);
+    const parent = $('editor').open ? $('editor') : document.body;
+    parent.appendChild(link);
     link.click();
     link.remove();
+    if (file instanceof Blob) setTimeout(() => URL.revokeObjectURL(href), 30000);
 }
+
 function save(onlyQR) {
     if (!qr) return;
     const type = offline ? $('generator').elements.mode.value : 'web';
@@ -241,6 +246,28 @@ function save(onlyQR) {
         (onlyQR ? codeOnly(qr) : poster).toDataURL('image/png'),
         'ParkingQR-' + type + (onlyQR ? '-QR' : '-sticker') + '.png'
     );
+}
+
+async function savePdf() {
+    if (!qr || $('savePdf').disabled) return;
+    const source = qr;
+    const type = offline ? $('generator').elements.mode.value : 'web';
+    $('savePdf').disabled = $('dialogPdf').disabled = true;
+    $('pdfError').textContent = $('dialogPdfError').textContent = '';
+    try {
+        // Flush any edits still waiting for the next animation frame.
+        const layout = refreshDesign();
+        const pdf = await makePrintPdf($('printImage'), layout);
+        if (source !== qr) return;
+        const paper = layout.label ? layout.pageWidth + 'x' + layout.pageHeight + 'mm' : 'A4';
+        download(pdf, 'ParkingQR-' + type + '-' + paper + (layout.onlyQR ? '-QR' : '-sticker') + '.pdf');
+    } catch {
+        if (source !== qr) return;
+        const error = $($('editor').open ? 'dialogPdfError' : 'pdfError');
+        error.textContent = 'PDF 保存失败，请重试或在系统打印窗口中另存为 PDF。';
+    } finally {
+        $('savePdf').disabled = $('dialogPdf').disabled = false;
+    }
 }
 
 // Bundle only pristine, same-origin static files. Never serialize the live form,
@@ -267,13 +294,10 @@ async function downloadApp() {
         );
         doc.querySelector('meta[http-equiv]').content =
             "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-        const url = URL.createObjectURL(
-            new Blob(['<!doctype html>\n', doc.documentElement.outerHTML], {
-                type: 'text/html;charset=utf-8',
-            })
-        );
-        download(url, 'ParkingQR-Offline.html');
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        const html = new Blob(['<!doctype html>\n', doc.documentElement.outerHTML], {
+            type: 'text/html;charset=utf-8',
+        });
+        download(html, 'ParkingQR-Offline.html');
     } catch {
         invalid('下载未完成，请联网后再试。');
     } finally {
@@ -298,6 +322,7 @@ $('clear').onclick = () => {
     phone.focus();
 };
 $('downloadBtn').onclick = () => save(false);
+$('savePdf').onclick = $('dialogPdf').onclick = savePdf;
 $('qrOnly').onclick = () => save(true);
 
 window.addEventListener('hashchange', switchMode);
