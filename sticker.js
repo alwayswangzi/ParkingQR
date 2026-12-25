@@ -40,17 +40,16 @@ function codeOnly(matrix, size = 1440) {
     return c;
 }
 
-// Fit captions to their own rectangle. Never let a long message cover the code.
-function caption(ctx, text, x, y, width, height, weight, color, maxLines = 1) {
-    if (!text) return;
+// Manual line breaks take precedence over automatic wrapping on every paper size.
+function captionLayouts(text, maxLines) {
+    const lines = text.split(/\r\n?|\n/);
+    if (lines.length > 1 || maxLines === 1) return [lines];
+
+    const layouts = [lines];
     const chars = Array.from(text);
     // Prefer a natural phrase boundary for short Chinese labels.
     const parts = text.match(/^(.{2,8}[，。！？、]|扫码|有事)(.+)$/u);
-    const family = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
-    ctx.font = weight + ' 100px ' + family;
-    let lines = [],
-        px = 0;
-    for (let rows = 1; rows <= Math.min(maxLines, chars.length); rows++) {
+    for (let rows = 2; rows <= Math.min(maxLines, chars.length); rows++) {
         const n = Math.ceil(chars.length / rows);
         const candidate = [];
         for (let i = 0; i < chars.length; i += n) candidate.push(chars.slice(i, i + n).join(''));
@@ -59,6 +58,19 @@ function caption(ctx, text, x, y, width, height, weight, color, maxLines = 1) {
         }
         if (candidate.length > 1 && Array.from(candidate[candidate.length - 1]).length === 1) continue;
         if (candidate.slice(1).some((line) => /^[，。！？、：；.,!?]/u.test(line))) continue;
+        layouts.push(candidate);
+    }
+    return layouts;
+}
+
+// Fit the entire block into its rectangle using the same font size on each line.
+function caption(ctx, text, x, y, width, height, weight, color, maxLines = 1) {
+    if (!text) return;
+    const family = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.font = weight + ' 100px ' + family;
+    let lines = [],
+        px = 0;
+    for (const candidate of captionLayouts(text, maxLines)) {
         const widest = Math.max(...candidate.map((line) => ctx.measureText(line).width));
         const fit = Math.min(height / (1.2 * candidate.length), (width * 100) / widest);
         if (fit > px) {

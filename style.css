@@ -90,7 +90,8 @@ legend {
     font-weight: 650;
 }
 button,
-input {
+input,
+textarea {
     font: inherit;
     color: inherit;
 }
@@ -122,7 +123,8 @@ button:disabled {
     margin-top: 8px;
     min-height: 54px;
 }
-.field:focus-within {
+.field:focus-within,
+.messageInput:focus-within {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px #ffeae4;
 }
@@ -686,7 +688,7 @@ body:has(dialog[open]) {
     margin-top: 13px;
 }
 .settings select,
-.messageInput input,
+.messageInput,
 #widthMM {
     border-radius: 8px;
     border: 1px solid #a9adac;
@@ -714,16 +716,28 @@ body:has(dialog[open]) {
     margin: 0;
 }
 .messageInput {
-    position: relative;
-    margin-top: 5px;
+    display: flex;
+    height: auto;
+    padding: 0;
 }
-.settings .messageInput input {
+.messageInput :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    border-radius: inherit;
+    outline: 0;
+    padding: 8px 10px;
     margin: 0;
-    padding-right: 56px;
+    line-height: 1.5;
+}
+.messageInput textarea {
+    resize: none;
+    field-sizing: content;
+    min-height: 64px;
+    max-height: 112px;
 }
 .messageInput button {
-    position: absolute;
-    inset: 1px 1px 1px auto;
+    flex: none;
     width: 50px;
     border-radius: 7px;
     font-size: 13px;
@@ -734,7 +748,7 @@ body:has(dialog[open]) {
     color: #a83911;
     background: #fff4ec;
 }
-.messageInput input:placeholder-shown + button {
+.messageInput :placeholder-shown + button {
     display: none;
 }
 .areaGroup + .areaGroup {
@@ -925,6 +939,7 @@ body:has(dialog[open]) {
         width: min(96%, 470px);
         max-height: 96vh;
         max-height: 96dvh;
+        scroll-padding-block: 56px 70px;
     }
     .editBody {
         display: block;
@@ -962,16 +977,31 @@ body:has(dialog[open]) {
         width: 16px;
         height: 19px;
     }
-    #designSettings > label {
-        margin-top: 9px;
+    #designSettings:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 9px;
     }
+    #designSettings fieldset,
+    .presetField,
+    #messageHint {
+        grid-column: 1 / -1;
+    }
+    #designSettings > label,
     .messageInput,
-    .settings select {
-        margin-top: 3px;
+    #messageHint {
+        margin-top: 0;
     }
-    .messageInput input,
+    .messageInput :is(input, textarea) {
+        padding: 6px 9px;
+    }
+    .messageInput textarea {
+        min-height: 60px;
+    }
     .settings select {
         height: 38px;
+        margin-top: 3px;
         padding: 6px 10px;
     }
 }

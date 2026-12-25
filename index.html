@@ -310,7 +310,7 @@
                                 >
                             </div>
                         </fieldset>
-                        <label>提示语模板<select id="preset"></select></label>
+                        <label class="presetField">提示语模板<select id="preset"></select></label>
                         <label for="topText">顶部标题</label>
                         <div class="messageInput">
                             <input
@@ -325,29 +325,29 @@
                         </div>
                         <label for="mainText">扫码说明</label>
                         <div class="messageInput">
-                            <input
-                                type="text"
+                            <textarea
                                 id="mainText"
+                                rows="2"
                                 maxlength="16"
-                                value="扫码联系车主"
                                 placeholder="可留空"
                                 autocomplete="off"
-                            />
+                                aria-describedby="messageHint"
+                            >扫码联系车主</textarea>
                             <button type="button" aria-label="清空扫码说明" aria-controls="mainText">清空</button>
                         </div>
                         <label for="noteText">底部留言</label>
                         <div class="messageInput">
-                            <input
-                                type="text"
+                            <textarea
                                 id="noteText"
+                                rows="2"
                                 maxlength="32"
-                                value="感谢理解，我会尽快挪车"
                                 placeholder="可留空"
                                 autocomplete="off"
-                            />
+                                aria-describedby="messageHint"
+                            >感谢理解，我会尽快挪车</textarea>
                             <button type="button" aria-label="清空底部留言" aria-controls="noteText">清空</button>
                         </div>
-                        <p class="hint">提示语仅印在贴纸上，小标签建议用短句。</p>
+                        <p class="hint" id="messageHint">扫码说明和底部留言可按回车换行。</p>
                     </div>
                     <div id="areaSettings" hidden>
                         <div id="mainArea" class="areaGroup" role="group" aria-labelledby="mainHeading">
